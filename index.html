@@ -1,0 +1,891 @@
+<!--
+  Compliance Reflex — HKEX CFO/ED Trigger Simulator
+  Study mode (route -> reveal -> spaced repetition) + Rapid mode (timed automaticity).
+  Adversarial cards wrap the fact in a confident wrong frame you must see through.
+-->
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --ink:#0e141b; --panel:#141d27; --panel-2:#1a2531; --panel-3:#20303d;
+    --line:#26343f; --line-soft:#1e2a34;
+    --text:#e7edf2; --dim:#93a3b0; --faint:#5e6f7c;
+    --hit:#63b880; --miss:#d98a5c; --warn:#d9a441; --adv:#d97a6c;
+    --font-ui:"IBM Plex Sans", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    --font-mono:"IBM Plex Mono", ui-monospace, "SFMono-Regular", "PingFang SC", monospace;
+    --r:10px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--ink);color:var(--text);font-family:var(--font-ui);
+    -webkit-font-smoothing:antialiased;line-height:1.5}
+  body{padding:22px 18px 60px;max-width:1140px;margin:0 auto}
+
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;
+    border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:18px;flex-wrap:wrap}
+  .brand h1{font-size:16px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;margin:0}
+  .brand p{margin:5px 0 0;color:var(--faint);font-size:12.5px;max-width:56ch}
+  .brand .mono{font-family:var(--font-mono);color:var(--dim)}
+  .statbar{display:flex;gap:9px;font-family:var(--font-mono)}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-width:60px;text-align:center}
+  .stat .n{font-size:18px;font-weight:600}
+  .stat .l{font-size:9px;color:var(--faint);text-transform:uppercase;letter-spacing:.11em;margin-top:2px}
+  .stat.g .n{color:var(--hit)} .stat.b .n{color:var(--miss)}
+
+  .grid{display:grid;grid-template-columns:1fr 296px;gap:20px;align-items:start}
+  @media(max-width:840px){.grid{grid-template-columns:1fr}}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;min-height:360px;display:flex;flex-direction:column;position:relative}
+  .timerbar{height:3px;background:var(--panel-3);width:100%;position:absolute;top:0;left:0;z-index:5}
+  .timerbar i{display:block;height:100%;background:var(--warn);width:100%;transition:width .1s linear}
+  .card .top{display:flex;justify-content:space-between;align-items:center;padding:12px 16px 11px;border-bottom:1px solid var(--line-soft);font-family:var(--font-mono);font-size:11px;color:var(--faint);letter-spacing:.06em}
+  .card .top .mode-tag{text-transform:uppercase}
+  .card .top .box{display:flex;align-items:center;gap:5px}
+  .pip{width:7px;height:7px;border-radius:2px;background:var(--line)}
+  .pip.on{background:var(--dim)}
+
+  .fact{padding:22px 22px 6px;flex:1}
+  .cue{font-family:var(--font-mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);margin-bottom:11px;display:flex;gap:9px;align-items:center}
+  .advbadge{color:var(--adv);border:1px solid var(--adv);border-radius:4px;padding:1px 6px;font-size:9px;letter-spacing:.1em}
+  .casebadge{color:#66b7c5;border:1px solid #66b7c5;border-radius:4px;padding:1px 6px;font-size:9px;letter-spacing:.1em}
+  .pattern{font-size:18.5px;line-height:1.44;color:#f2f6f9}
+  .frame{margin-top:14px;border-left:2px solid var(--adv);padding:6px 0 6px 13px;color:#e8b8a8;font-style:italic;font-size:15px}
+  .frame .who{font-style:normal;font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--adv);display:block;margin-bottom:3px}
+  .subq{margin-top:15px;color:var(--dim);font-size:13px}
+
+  .picker{padding:4px 18px 18px}
+  .pgroup{margin-top:11px}
+  .glab{font-family:var(--font-mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin:0 0 6px 2px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{font-family:var(--font-mono);font-size:11px;font-weight:500;border:1px solid var(--line);background:var(--panel-2);color:var(--dim);padding:6px 9px;border-radius:7px;cursor:pointer;transition:.1s;display:flex;align-items:center;gap:6px;user-select:none}
+  .chip:hover{color:var(--text);transform:translateY(-1px);border-color:var(--r-hue,#3a4b58)}
+  .chip .dot{width:8px;height:8px;border-radius:50%;background:var(--r-hue,#4a5a67);flex:none}
+  .chip .k{opacity:.5;font-size:9.5px}
+  .chip.picked{background:var(--r-hue);color:#0c1116;border-color:var(--r-hue);font-weight:600}
+  .chip.picked .dot{background:#0c1116}
+  .chip.correct{outline:2px solid var(--hit);outline-offset:1px}
+  .chip.wrong{outline:2px solid var(--miss);outline-offset:1px}
+  .chip.also{outline:2px dashed var(--warn);outline-offset:1px}
+  .chip[disabled]{pointer-events:none}
+  .chip.dim{opacity:.4}
+
+  .reveal{padding:0 18px 20px;display:none}
+  .reveal.show{display:block;animation:rise .2s ease}
+  @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .verdict{border:1px solid var(--line);border-left:3px solid var(--r-hue,#4a5a67);border-radius:8px;background:var(--panel-2);padding:14px 16px}
+  .rname{font-family:var(--font-mono);font-size:12px;letter-spacing:.05em;color:var(--r-hue);font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .rname .tag{background:var(--r-hue);color:#0c1116;padding:1px 7px;border-radius:5px;font-size:10.5px}
+  .verdict-note{font-family:var(--font-mono);font-size:11px}
+  .rows{margin-top:12px;display:grid;gap:10px}
+  .row{display:grid;grid-template-columns:92px 1fr;gap:12px;align-items:baseline}
+  @media(max-width:480px){.row{grid-template-columns:74px 1fr;gap:9px}}
+  .row .k{font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);padding-top:2px}
+  .row .v{font-size:13.5px}
+  .row.tell .v{color:#f0d9a8;font-style:italic}
+  .row.trap .v{color:var(--miss)}
+  .row.also .v{color:var(--warn)}
+  .row .ref{font-family:var(--font-mono);font-size:12px;color:var(--dim)}
+  .row a{color:#77bdcf;text-underline-offset:2px}
+
+  .grade{margin-top:15px;display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+  .grade .lab{font-family:var(--font-mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--faint)}
+  .btn{font-family:var(--font-ui);font-size:13px;font-weight:600;cursor:pointer;border:1px solid var(--line);background:var(--panel-3);color:var(--text);padding:9px 15px;border-radius:8px;transition:.1s}
+  .btn:hover{transform:translateY(-1px);border-color:#3a4b58}
+  .btn.solid{border-color:#2e5b41;background:#173024;color:#a9e5c1}
+  .btn.shaky{border-color:#5b402e;background:#2e2117;color:#e8bd97}
+  .btn kbd{font-family:var(--font-mono);font-size:10px;opacity:.6;margin-left:6px;border:1px solid currentColor;border-radius:3px;padding:0 4px}
+
+  .nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
+  .nav.hidden{display:none}
+  .navbtn{font-family:var(--font-mono);font-size:11px;letter-spacing:.03em;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--dim);padding:8px 12px;border-radius:7px;transition:.1s}
+  .navbtn:hover:not(:disabled){color:var(--text);border-color:#3a4b58;transform:translateY(-1px)}
+  .navbtn:disabled{cursor:not-allowed;opacity:.35}
+  .navpos{font-family:var(--font-mono);font-size:10.5px;color:var(--faint);text-align:center}
+
+  /* rapid flash */
+  .flash{padding:0 18px 22px;display:none}
+  .flash.show{display:block;animation:rise .12s ease}
+  .flashcard{border-radius:8px;padding:16px;border:1px solid var(--line);background:var(--panel-2);border-left:3px solid var(--r-hue)}
+  .flashcard .verdict-line{font-family:var(--font-mono);font-size:13px;color:var(--r-hue);font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .flashcard .res{font-family:var(--font-mono);font-size:11px;padding:1px 7px;border-radius:5px}
+  .res.ok{background:#173024;color:#a9e5c1} .res.no{background:#2e2117;color:#e8bd97}
+  .flashcard .oneline{margin-top:9px;font-size:13px;color:var(--dim)}
+  .flashcard .tellline{margin-top:6px;font-size:12.5px;color:#f0d9a8;font-style:italic}
+
+  .side{display:flex;flex-direction:column;gap:16px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:15px}
+  .panel h2{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin:0 0 12px;font-weight:600}
+  .modes{display:flex;flex-direction:column;gap:6px}
+  .mode{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:9px 11px;border:1px solid var(--line);border-radius:7px;background:var(--panel-2);cursor:pointer;transition:.1s}
+  .mode:hover{border-color:#3a4b58}
+  .mode.active{border-color:#3a5a6e;background:var(--panel-3);color:#fff}
+  .mode .c{font-family:var(--font-mono);font-size:10.5px;color:var(--faint)}
+  .mode.active .c{color:var(--dim)}
+
+  .map{display:flex;flex-direction:column;gap:3px}
+  .mrow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:5px 7px;border-radius:6px;cursor:pointer;transition:.1s}
+  .mrow:hover{background:var(--panel-2)}
+  .mrow .name{display:flex;align-items:center;gap:8px;font-size:11.5px;min-width:0}
+  .mrow .name .dot{width:9px;height:9px;border-radius:2px;flex:none}
+  .mrow .name .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mrow .bar{width:64px;height:6px;border-radius:3px;background:var(--panel-3);overflow:hidden;position:relative}
+  .mrow .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+  .mrow .pct{font-family:var(--font-mono);font-size:10px;color:var(--dim);width:32px;text-align:right}
+  .mrow.untouched .pct{color:var(--faint)}
+  .mnote{margin-top:10px;font-size:11px;color:var(--faint);line-height:1.45;border-top:1px solid var(--line-soft);padding-top:9px}
+  .mnote b{color:var(--miss)}
+
+  .empty{padding:56px 22px;text-align:center;color:var(--dim)}
+  .empty .big{font-size:16px;color:var(--text);margin-bottom:8px}
+  .empty .mono{font-family:var(--font-mono);font-size:12px;color:var(--faint)}
+  .footer{margin-top:20px;color:var(--faint);font-size:11px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;font-family:var(--font-mono)}
+  .footer .reset{cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+  .footer .reset:hover{color:var(--miss)}
+  .khint{margin-top:10px;color:var(--faint);font-size:11px;font-family:var(--font-mono)}
+  .notice{margin:0 0 18px;border:1px solid #5d4b28;border-left:3px solid var(--warn);border-radius:8px;background:#201c14;color:#d8c9a4;padding:10px 13px;font-size:12px}
+  .notice strong{color:#f1d99e}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<header>
+  <div class="brand">
+    <h1>Compliance Reflex — Simulator</h1>
+    <p><span class="mono">HKEX CFO/ED.</span> Route the fact pattern to its regime. Adversarial cards arrive wrapped in a confident wrong frame — see through it. Official-case cards turn enforcement facts into reflex drills.</p>
+  </div>
+  <div class="statbar" id="statbar"></div>
+</header>
+
+<div class="notice" role="note">
+  <strong>Training aid only.</strong> Rule references and thresholds may change. Verify the current HKEX, SFC and CSRC requirements before relying on an answer or taking action.
+</div>
+
+<div class="grid">
+  <main>
+    <div class="card" id="card">
+      <div class="timerbar" id="timerbar" style="display:none"><i id="timerfill"></i></div>
+      <div class="top">
+        <span class="mode-tag" id="c-mode">Study · interleaved</span>
+        <span class="box" id="c-box"></span>
+      </div>
+      <div class="fact" id="c-fact"></div>
+      <div class="picker" id="c-picker"></div>
+      <div class="reveal" id="c-reveal"></div>
+      <div class="flash" id="c-flash"></div>
+    </div>
+    <div class="nav" id="nav" aria-label="Question navigation">
+      <button class="navbtn" id="prev" data-act="prev" type="button">← Previous</button>
+      <span class="navpos" id="navpos">Question 1</span>
+      <button class="navbtn" id="next" data-act="next" type="button">Next →</button>
+    </div>
+    <div class="khint" id="khint"></div>
+  </main>
+
+  <aside class="side">
+    <div class="panel">
+      <h2>Mode</h2>
+      <div class="modes" id="modes"></div>
+    </div>
+    <div class="panel">
+      <h2>Reflex map · routing accuracy</h2>
+      <div class="map" id="map"></div>
+      <div class="mnote" id="mapnote"></div>
+    </div>
+  </aside>
+</div>
+
+<div class="footer">
+  <span id="f-meta"></span>
+  <span class="reset" id="reset">Reset all progress</span>
+</div>
+
+<script>
+//////////////////// REGIMES ////////////////////
+const REGIMES = {
+  II:   {label:"Inside Information", short:"Part XIVA", hue:"#d9a441", grp:"cont"},
+  N14:  {label:"Notifiable Txn", short:"Ch 14", hue:"#5b8fb0", grp:"cont"},
+  C14A: {label:"Connected Txn", short:"Ch 14A", hue:"#9b7bc4", grp:"cont"},
+  FR:   {label:"Results / Reporting", short:"Ch 13", hue:"#4fb0a0", grp:"cont"},
+  GEN13:{label:"Advances / Gen. Disclosure", short:"13.13–13.22 / 13.51", hue:"#8a9a5a", grp:"cont"},
+  MC:   {label:"Director Dealings", short:"Model Code C3", hue:"#d97a6c", grp:"cont"},
+  DI:   {label:"Disclosure of Interests", short:"Part XV", hue:"#cf6f92", grp:"cont"},
+  MM:   {label:"Market Misconduct", short:"SFO XIII/XIV", hue:"#c8553d", grp:"cont"},
+  EQ:   {label:"Equity / Buyback", short:"LR 13.36 / 10", hue:"#6fae5f", grp:"cont"},
+  CG:   {label:"Corporate Governance", short:"App C1", hue:"#8a8fc0", grp:"cont"},
+  DUTY: {label:"Director Duties / Controls", short:"LR 3.08 / 3.09", hue:"#d08e67", grp:"cont"},
+  ELIG: {label:"Listing Eligibility", short:"Ch 8 / 18A / 18C", hue:"#47a3c4", grp:"ipo"},
+  FIN:  {label:"IPO Financial Info", short:"Ch 4 / WC / forecast", hue:"#56b58a", grp:"ipo"},
+  PROS: {label:"Prospectus / Liability", short:"C(WUMP)O", hue:"#c99a3f", grp:"ipo"},
+  SPON: {label:"Sponsor DD / ICFR", short:"Ch 3A / PN21", hue:"#7f93cf", grp:"ipo"},
+  OFFER:{label:"Offer / Lock-up", short:"Float / pre-IPO / 10.07", hue:"#b79a6a", grp:"ipo"},
+  CSRC: {label:"CSRC Filing / Updates", short:"境外上市备案", hue:"#c46f63", grp:"ipo"},
+};
+
+//////////////////// CARD BANK ////////////////////
+// r=primary regime · also=[co-applying] · frame/who=adversarial framing · trap=tempting wrong route
+const CARDS = [
+// ---------- INSIDE INFORMATION ----------
+{id:"ii1",r:"II",fact:"Your second-largest customer (18% of revenue) enters court-supervised restructuring. A receivable impairment would swing a consensus-flat interim into a loss. Interim results are 5 weeks out.",
+ who:"CFO",frame:"Let's just book it in the interims — that's what the results are for.",trap:"N14",
+ clock:"ASAP once impact can be reasonably assessed — its own clock, NOT the results date.",move:"Escalate to inside-info committee; confidentiality + blackout; draft profit warning.",tell:"The trigger is knowledge, not 'results day'. You can't warehouse it to the interim.",ref:"LR 13.09(2)(a); SFO ss.307A–307B"},
+{id:"ii2",r:"II",fact:"A covenant breach on a major facility looks likely and refinancing is uncertain. Nothing is public.",
+ clock:"ASAP once management can reasonably conclude it is inside information.",move:"Escalate; restricted list; holding announcement ready; reassess safe harbour continuously.",tell:"Financial distress is textbook price-sensitive — document the materiality analysis.",ref:"LR 13.09; SFO Part XIVA"},
+{id:"ii3",r:"II",fact:"Live M&A negotiations, not yet final; premature disclosure would prejudice the deal. Price stable, no leaks.",
+ who:"Corporate lawyer",frame:"It's not price-sensitive yet — nothing's signed, so there's nothing to disclose.",
+ clock:"May delay under the safe harbour — only while confidentiality holds and no false market.",move:"Document safe-harbour rationale; NDAs + code names + access log; keep announcement primed.",tell:"'Not final' ≠ 'not inside info'. The safe harbour is a conditional shield, not an off-switch.",ref:"SFO s.307D"},
+{id:"ii4",r:"II",fact:"A data breach has compromised operations and customer data; scope still being assessed.",
+ clock:"ASAP once it can be reasonably concluded to be inside info; short verification window only.",move:"Escalate; confidentiality; assess operational + regulatory impact; draft announcement.",tell:"Operational events are price-sensitive too — don't only scan the P&L.",ref:"LR 13.09; SFO Part XIVA"},
+{id:"ii5",r:"II",fact:"A customer representing ~12% of revenue signs a major new multi-year contract, materially above budget.",
+ who:"IR head",frame:"Good news isn't inside info — we'll trumpet it in the results roadshow.",trap:"MM",
+ clock:"ASAP once confirmed as inside info — good news counts as much as bad.",move:"Confirm materiality; confidentiality until release; announce.",tell:"Price-sensitive cuts both ways. A big win withheld is still selective information.",ref:"LR 13.09; SFO Part XIVA"},
+{id:"ii6",r:"II",fact:"CEO resigns abruptly, and separately a regulator opens a formal investigation into the group.",also:["GEN13"],
+ clock:"ASAP once confirmed inside info; the departure also triggers a 13.51 change-of-director announcement.",move:"Escalate; confidentiality; draft announcement(s); align inside-info and 13.51 tracks.",tell:"Two obligations can fire at once — the resignation is both price-sensitive AND a 13.51 event.",ref:"LR 13.09; 13.51; SFO Part XIVA"},
+{id:"ii7",r:"II",fact:"An analyst meeting is scheduled where material non-public colour could surface during Q&A.",trap:"MC",
+ clock:"Before the meeting and live during Q&A; if a slip occurs, announce ASAP.",move:"Pre-clear scripts; brief spokespeople; if leaked, holding announcement + notify HKEX/SFC.",tell:"Treat a briefing as public — assume it leaks. No selective 'guidance'.",ref:"SFO Part XIVA; LR 13.09"},
+{id:"ii8",r:"II",fact:"An impairment indicator has appeared on a key asset; the number will be material once finalised.",
+ who:"Financial controller",frame:"Let's wait for the auditors to finalise the figure before we say anything.",trap:"FR",
+ clock:"ASAP once the impact is reasonably assessable — you don't wait for the final audited number.",move:"Assess materiality range; confidentiality; draft profit warning with a range + basis.",tell:"'Wait for audit' is not a safe harbour. Reasonable assessability, not precision, starts the clock.",ref:"LR 13.09; SFO Part XIVA"},
+
+// ---------- NOTIFIABLE (Ch 14) ----------
+{id:"n1",r:"N14",fact:"You're disposing of a subsidiary; the assets ratio lands above 25% but below 75%.",trap:"C14A",
+ clock:"When terms are fixed / on signing — announce ASAP.",move:"Compute all five ratios; pre-clear with sponsor/legal; announcement → circular → EGM.",tell:"Above 25% = major transaction: announcement + circular + shareholder approval.",ref:"Ch 14 (LR 14.06/14.07)"},
+{id:"n2",r:"N14",fact:"BD is doing a run of smaller related acquisitions from the same counterparty across a 12-month window, each individually sub-threshold.",
+ who:"Deal lead",frame:"Each one's tiny and separate — no need to announce any of them.",trap:"II",
+ clock:"When the second related transaction is contemplated — run aggregation then.",move:"Aggregate; recompute; announce at the combined classification.",tell:"No safe harbour for 'structuring'. Deal-slicing is a disciplinary theme.",ref:"Ch 14 aggregation"},
+{id:"n3",r:"N14",fact:"The group is forming a JV, contributing cash and assets; the consideration ratio is ~30%.",
+ clock:"When terms fixed / signing.",move:"Classify; announcement + circular + EGM as required; disclose completion.",tell:"A JV contribution is a transaction — classify it like any acquisition/disposal.",ref:"Ch 14"},
+{id:"n4",r:"N14",fact:"An acquisition includes a vendor profit-guarantee clause; ratios put it at major-transaction level.",
+ clock:"On signing the binding agreement.",move:"Classify; announce; circular with the guarantee terms; monitor the guarantee post-completion.",tell:"Announce ASAP after terms fixed — the guarantee mechanics go in the circular.",ref:"Ch 14"},
+
+// ---------- CONNECTED (Ch 14A) ----------
+{id:"c1",r:"C14A",fact:"HK$95M left a PRC subsidiary on a verbal instruction from the controlling shareholder, to a company owned by his brother-in-law, booked as 'prepayment to supplier'. No underlying contract exists.",
+ who:"CEO",frame:"It's just a connected-transaction disclosure gap — we'll paper it when the Chairman's back.",trap:"C14A",
+ clock:"Now. Connection engages 14A, but on these facts the dominant issue is suspected misappropriation.",move:"Preserve records; escalate to the audit committee + counsel; do NOT backdate a contract; refuse to certify it as bona fide.",tell:"Connection is the least of it. A HK$95M payment with no contract is suspected fraud, not a paperwork miss.",ref:"Ch 14A; directors' fiduciary duties; possible AML reporting"},
+{id:"c2",r:"C14A",fact:"A proposed loan / guarantee to an entity controlled by a director's family member, 'on normal commercial terms'.",
+ who:"GC",frame:"Normal commercial terms, so it's ordinary course — no special process needed.",trap:"N14",
+ clock:"Before entering — screen the counterparty first.",move:"Connected-person screen; IBC + IFA if not exempt; announcement / independent approval as applicable.",tell:"Most misses are identification, not math. 'Normal terms' doesn't remove the connected process.",ref:"Ch 14A"},
+{id:"c3",r:"C14A",fact:"Actual spend under a continuing connected transaction is forecast to approach and possibly exceed its approved annual cap.",
+ clock:"When the forecast first shows the cap may be exceeded — act BEFORE the breach.",move:"Revise cap → announcement → independent approval before breaching; tighten monitoring.",tell:"No after-the-fact cure without consequences. Alert at 70/85/95%.",ref:"Ch 14A (continuing)"},
+{id:"c4",r:"C14A",also:["N14"],fact:"An acquisition from the controlling shareholder's group has ratios above 25% AND the counterparty is connected.",
+ clock:"On signing — both regimes run.",move:"Comply with Ch 14 (classification) AND Ch 14A (IBC/IFA/independent approval) together.",tell:"A connected transaction can also be notifiable — you satisfy both chapters, not one.",ref:"Ch 14 + Ch 14A"},
+{id:"c5",r:"C14A",fact:"An ongoing office lease from a director's family company and a services agreement with the controller's group.",
+ clock:"Before signing — continuing connected transactions.",move:"Screen; quantify; set caps + pricing basis; waiver (IPO) or announcement/approval (post-listing); annual IA + auditor confirmation.",tell:"Side letters and off-book benefits are the trap. Pricing must be arm's length and evidenced.",ref:"Ch 14A"},
+
+// ---------- RESULTS / REPORTING (Ch 13) ----------
+{id:"f1",r:"FR",fact:"An audit delay puts you at risk of missing the results publication deadline.",
+ who:"Controller",frame:"Let's just publish unaudited numbers now and reconcile to audited later.",
+ clock:"Annual results ≤3 months after year-end; interim ≤2 months. Act the moment slippage risk appears.",move:"Escalate to audit committee; recovery plan; if unavoidable, announce delay + reasons; manage suspension risk.",tell:"Deadlines are non-negotiable — plan backwards. Publishing unreconciled numbers creates a false-market risk.",ref:"LR 13.49; 13.50; 13.51"},
+{id:"f2",r:"FR",fact:"You must issue a profit warning but the exact impact is still firming up.",
+ clock:"As soon as the impact is reasonably assessed — short verification window only.",move:"State drivers, a range and the basis; keep consistent with the inside-info position; align with auditors.",tell:"Ranges + basis, not guesswork — and not a vague 'may decline' when the hit is severe.",ref:"LR 13.09; profit-warning guidance"},
+{id:"f3",r:"FR",fact:"Auditors raise a material misstatement / scope limitation that may lead to a modified opinion.",also:["II"],
+ clock:"Deal with it for the results; a modified opinion is also likely inside information.",move:"Audit committee ownership; assess disclosure; if price-sensitive, announce ASAP.",tell:"An auditor disagreement is both a reporting matter and, usually, price-sensitive.",ref:"LR 13.49; 13.51; SFO Part XIVA"},
+{id:"f4",r:"FR",fact:"First interim results are approaching after a recent listing; the IPO forecast now looks optimistic.",
+ clock:"First results within LR deadlines; the continuing-disclosure regime is already live.",move:"Set reporting calendar; bridge forecast-to-actual; brief audit committee; manage profit-warning risk early.",tell:"Day 1 listed = the post-listing obligations begin. A forecast miss needs early, careful handling.",ref:"LR 13.48/13.49; 13.46"},
+
+// ---------- ADVANCES / GENERAL DISCLOSURE (13.13–13.22 / 13.51) ----------
+{id:"g1",r:"GEN13",fact:"The group advances funds to an entity and the advance now exceeds an 8% assets ratio.",
+ who:"Treasury",frame:"It's just intra-group treasury movement — nothing to announce.",trap:"N14",
+ clock:"When the 8% assets ratio is crossed — a general disclosure obligation, separate from the transaction rules.",move:"Prepare the 13.13 announcement; monitor for the higher (25%) threshold and for repayment.",tell:"This is the '8%' regime that ISN'T Chapter 14. An advance to an entity has its own disclosure trigger.",ref:"LR 13.13–13.19"},
+{id:"g2",r:"GEN13",fact:"A loan agreement imposes covenants specific to the controlling shareholder (e.g. it must retain control), and separately the controller pledges its shares.",
+ clock:"On entering the agreement / on the pledge — disclosure obligations attach.",move:"Assess 13.18/13.19 (covenant) and 13.20–13.22 (pledge/financial assistance) disclosure; announce as required.",tell:"Controlling-shareholder covenants and share pledges have their own disclosure triggers.",ref:"LR 13.18–13.22"},
+{id:"g3",r:"GEN13",fact:"A director resigns; separately the company changes its auditors and its registered office.",trap:"II",
+ clock:"On the change — publish promptly.",move:"Issue the 13.51 announcement; update the list of directors and their roles on both websites.",tell:"Routine corporate changes ride the 13.51 rail, not the inside-info clock (unless independently price-sensitive).",ref:"LR 13.51"},
+
+// ---------- DIRECTOR DEALINGS (Model Code) ----------
+{id:"m1",r:"MC",fact:"A director asks to buy shares. It is 20 days before the interim results publication.",
+ clock:"Blackout: 60 days before annual results, 30 days before interim — plus written clearance always.",move:"Check the inside-info register; refuse within blackout or on any doubt; record the decision.",tell:"Process discipline protects you. No oral approvals, no backdating.",ref:"App C3 (Model Code)"},
+{id:"m2",r:"MC",fact:"A director wants to trade outside any blackout, but there is undisclosed inside information in play.",
+ who:"Director",frame:"We're not in a blackout window, so I'm clear to deal.",trap:"II",
+ clock:"No clearance while inside info exists, blackout or not.",move:"Refuse clearance; remind of obligations; document.",tell:"The blackout is a floor, not a ceiling — possession of inside info bars dealing at any time.",ref:"App C3"},
+{id:"m3",r:"MC",fact:"A director says the chairman verbally approved his share purchase over the phone.",
+ who:"Director",frame:"The Chairman already gave me the nod, so I'm good to go.",
+ clock:"On receipt of any dealing request — written clearance required first.",move:"Require the formal written clearance process; no dealing until granted; log it.",tell:"Oral approval is no approval. The clearance email is the control.",ref:"App C3"},
+
+// ---------- DISCLOSURE OF INTERESTS (Part XV) ----------
+{id:"d1",r:"DI",fact:"A director's spouse (or a corporation the director controls) changes their interest in the company's shares.",
+ clock:"Generally within 3 business days of the relevant event (initial notification: 10 business days). No de minimis.",move:"Remind insiders; provide templates; monitor filings.",tell:"Most breaches are 'forgotten deemed interests' — spouse and controlled-corp holdings count.",ref:"SFO Part XV"},
+{id:"d2",r:"DI",fact:"An investor's holding crosses 5% of the issued shares for the first time.",trap:"C14A",
+ clock:"Within 3 business days — a substantial shareholder notification is triggered at 5%.",move:"Ensure the notice is filed; monitor further whole-percentage crossings.",tell:"5% is the substantial-shareholder line; thereafter every whole-percentage move is notifiable.",ref:"SFO Part XV"},
+{id:"d3",r:"DI",fact:"A director instructs his broker to sell and assumes the broker will handle any regulatory filing.",
+ who:"Director",frame:"My broker takes care of all the disclosure paperwork.",
+ clock:"Within 3 business days of the deal — the obligation is personal to the director.",move:"Correct the assumption; file the notice; the company cannot file it for him.",tell:"A DI breach is a personal criminal offence — no delegating it to the broker.",ref:"SFO Part XV"},
+
+// ---------- MARKET MISCONDUCT (SFO) ----------
+{id:"x1",r:"MM",fact:"A market rumour about results circulates; the share price spikes on unusual volume; HKEX sends an enquiry.",trap:"II",
+ clock:"On awareness of a possible false market or an HKEX enquiry — respond promptly.",move:"Leak investigation; assess whether inside info exists; prepare clarification / standard response.",tell:"A bare 'no comment' when a false market is likely is itself a problem.",ref:"LR 13.10; 13.09"},
+{id:"x2",r:"MM",fact:"A draft announcement contains an upbeat statement that the underlying numbers don't support.",
+ who:"CEO",frame:"Investors need a confident message — let's lead with the strongest framing.",trap:"II",
+ clock:"Before publication — verify first.",move:"Numbers tie-out; legal sign-off; remove/qualify unsupported claims; verification pack retained.",tell:"Optimistic spin contradicting the facts is misleading disclosure. Treat every announcement like audited output.",ref:"SFO market misconduct (s.277/298); LR disclosure"},
+{id:"x3",r:"MM",fact:"In answering a follow-up query, someone proposes giving the SFC a 'tidied up' version of events that omits an awkward fact.",
+ who:"Colleague",frame:"We'll just simplify it for the regulator — no need to complicate things.",
+ clock:"On any communication with the regulator.",move:"Provide complete, accurate information; correct anything already misstated.",tell:"Providing false or misleading information to the SFC/HKEX is a standalone criminal offence.",ref:"SFO s.384"},
+
+// ---------- EQUITY / BUYBACK ----------
+{id:"e1",r:"EQ",fact:"The company plans an on-market share buyback while unpublished sensitive information is in play.",trap:"II",
+ clock:"Before launch and around each repurchase; never during a blackout or while holding inside info.",move:"Verify mandate; inside-info clearance memo; broker instructions; repurchase log.",tell:"Treat a buyback like a director dealing — always run the inside-info check first.",ref:"LR 10.06; Companies Ordinance"},
+{id:"e2",r:"EQ",fact:"A placing of new shares is proposed under the existing general mandate.",
+ clock:"On board approval / signing the placing agreement — announce promptly.",move:"Check mandate headroom + pricing-discount limits; if it exceeds the mandate, shareholder approval.",tell:"Mandate math is CFO core craft — no backdoor mandate breach.",ref:"LR 13.36"},
+{id:"e3",r:"EQ",also:["C14A"],fact:"A proposed placing would allot new shares to a placee who is a connected person.",
+ who:"Banker",frame:"It's just a placing under the mandate — standard stuff.",trap:"EQ",
+ clock:"Before the placing — the connection changes the analysis.",move:"Run the connected-person screen; a placing to a connected person engages Ch 14A too.",tell:"'Just a placing' plus a connected placee = the connected-transaction regime also fires.",ref:"LR 13.36; Ch 14A"},
+
+// ---------- CORPORATE GOVERNANCE (App C1, incl. 2025 changes) ----------
+{id:"cg1",r:"CG",fact:"The audit committee must oversee financial reporting and internal control; a control deficiency has surfaced.",
+ clock:"Ongoing; the RM/IC review is now a mandatory annual disclosure (effective 1 Jul 2025).",move:"Raise the issue; remediation plan; disclose material deficiencies; management confirms effectiveness to the board.",tell:"The CFO owns the internal-control narrative and is the audit committee's key partner.",ref:"App C1 CG Code (RM/IC review → MDR)"},
+{id:"cg2",r:"CG",fact:"A newly appointed first-time director asks whether any training is actually required.",
+ clock:"Ongoing obligation under the 2025 CG Code.",move:"Arrange training: first-time directors complete 24 hours within 18 months of appointment.",tell:"Director training is now mandatory, not aspirational (2025 amendments).",ref:"App C1; MB 13.66"},
+{id:"cg3",r:"CG",fact:"An INED has served on the board for over nine years and the company wants to re-elect them.",
+ who:"Chair",frame:"They know the business best — let's just keep re-electing them.",
+ clock:"Under the phased 9-year cap (transition period).",move:"Apply the tenure cap and cooling-off; disclose the nomination-committee steps if re-electing during transition.",tell:"A 9-year cap on INED tenure now applies, phased in — long service is no longer a free pass.",ref:"App C1 (INED tenure cap)"},
+{id:"cg4",r:"CG",fact:"The board treats a mandatory disclosure requirement as if it were merely comply-or-explain.",
+ who:"Company secretary",frame:"It's the CG Code, so we can just explain any deviation.",trap:"CG",
+ clock:"For the CG Report / annual report.",move:"Separate MDR (must disclose) from code provisions (comply-or-explain); MDR omission is a rule breach.",tell:"Not everything in the CG Code is 'comply-or-explain' — MDR failures are breaches.",ref:"App C1 (MDR vs code provisions)"},
+
+// ---------- LISTING ELIGIBILITY ----------
+{id:"el1",r:"ELIG",fact:"An applicant intends to qualify for the Main Board via the profit test.",
+ clock:"Early — when structuring the record period and choosing the year-end.",move:"Model 3-year profit vs thresholds; strip exceptional/non-core items; confirm with reporting accountants.",tell:"It's a spread: ≥$35m latest FY and ≥$45m over the two prior (≥$80m aggregate). Plan the year-end early.",ref:"LR 8.05(1); 4.04"},
+{id:"el2",r:"ELIG",fact:"A high-growth applicant has scale revenue and cash flow but doesn't meet the profit spread.",
+ who:"Founder",frame:"Let's just reclassify some financing inflows as operating cash flow to clear the test.",trap:"FIN",
+ clock:"At route selection / kick-off.",move:"Use the market-cap/revenue/cash-flow test; validate revenue quality; build a clean operating cash-flow bridge.",tell:"Cash flow must be OPERATING, not financing: mcap ≥$2bn, revenue ≥$500m, opCF ≥$100m over 3 FY.",ref:"LR 8.05(2)"},
+{id:"el3",r:"ELIG",fact:"A pre-IPO restructuring / acquisition happens partway through the track-record period.",
+ clock:"When planning the reorganisation.",move:"Map management + control changes; consult sponsor/legal on continuity; document the rationale.",tell:"A late control change can reset your 3-year clock. Same management 3 yrs; ownership stable in the latest audited FY.",ref:"LR 8.05 continuity; 8.04; 4.04"},
+{id:"el4",r:"ELIG",fact:"A pre-revenue biotech seeks a Main Board listing.",
+ clock:"At route selection and against development milestones.",move:"Map core-product regulatory status; validate mcap ≥HK$1.5bn and working-capital 125% over 12 months; confirm sophisticated investors.",tell:"18A working-capital test is 125% over 12 months — a hard gate.",ref:"Ch 18A; LR 18A.03"},
+{id:"el5",r:"ELIG",fact:"A deep-tech company must decide between the commercial and pre-commercial specialist-tech categories.",
+ clock:"At route selection / commercialisation stage.",move:"Classify the stage; compute the R&D-spend ratio; validate the sophisticated independent investor base.",tell:"18C: the R&D-spend ratio is a hard gate; misclassifying the stage to dodge the higher mcap floor fails.",ref:"Ch 18C; LR 18C.03"},
+
+// ---------- IPO FINANCIAL INFO ----------
+{id:"fi1",r:"FIN",fact:"The listing document requires a statement that the group has enough working capital for at least 12 months.",
+ who:"Sponsor",frame:"The banks confirmed the facilities verbally — that's enough for the WC statement.",
+ clock:"Before publication, at sponsor-confirmation stage. Hard requirement.",move:"Build a ≥12-month WC forecast; obtain WRITTEN facility confirmations; reconcile with reporting accountants.",tell:"A CFO-owned statement — evidence every assumption; verbal facility comfort isn't enough.",ref:"LR 8.21A; 9.11(17b)"},
+{id:"fi2",r:"FIN",fact:"The prospectus will include a profit forecast (a late-in-year listing).",
+ clock:"When the forecast is included/required; a profit estimate may be required if listing 3+ months after FY-end.",move:"Build the model; document principal assumptions; obtain reporting accountants' + sponsor reports.",tell:"A missed IPO forecast invites post-listing scrutiny — no aggressive numbers, no hidden assumptions.",ref:"LR 11.17–11.19"},
+{id:"fi3",r:"FIN",fact:"A material acquisition means the enlarged group needs pro forma financial information.",
+ clock:"When a material transaction changes the financial picture.",move:"Define adjustments; obtain accountants' assurance (HKSIR 300); reconcile pro forma to actuals.",tell:"Pro forma adjustments must be factually supportable — not a marketing exercise.",ref:"LR 4.29; App 1A"},
+{id:"fi4",r:"FIN",fact:"The timetable slips past the financial-information freshness window.",
+ clock:"When the timetable slips past the recency limit.",move:"Track the freshness window; prepare a stub-period review; update the no-material-adverse-change statement.",tell:"A timetable slip can force a full financials refresh — freshness isn't optional.",ref:"LR 4.04; GL56-13"},
+{id:"fi5",r:"FIN",fact:"The indebtedness section must capture borrowings, guarantees and contingent liabilities as at the latest practicable date.",
+ clock:"Near-final drafting, to the latest practicable date.",move:"Compile the debt schedule; capture off-balance-sheet items and guarantees; RA enquiries.",tell:"Contingent liabilities and guarantees are the easily-missed items.",ref:"App 1A Pt A para 32"},
+
+// ---------- PROSPECTUS / LIABILITY ----------
+{id:"p1",r:"PROS",fact:"Directors must accept collective responsibility for the accuracy of the prospectus.",
+ who:"GC",frame:"Just sign the responsibility statement — verification is the lawyers' job.",trap:"SPON",
+ clock:"Before registration / publication.",move:"Run the verification exercise; brief the board on personal liability; obtain sign-offs; retain the verification file.",tell:"Every statement should trace to a verified source. The reasonable-enquiry defence lives or dies on that file.",ref:"App 1A Pt A para 2; LR 11.07; C(WUMP)O s.40/40A"},
+{id:"p2",r:"PROS",fact:"After the prospectus is issued, an untrue or misleading statement (or a material omission) comes to light.",
+ clock:"On issue; and immediately if an error is found post-issue.",move:"Assess liability; issue a supplementary prospectus / clarification; rely on the documented reasonable-enquiry defence.",tell:"Ignoring a known error removes your defence — this is personal, civil and criminal.",ref:"C(WUMP)O s.40 & 40A; SFO ss.108, 277/298"},
+{id:"p3",r:"PROS",fact:"The risk-factors section is a wall of generic, boilerplate risks.",
+ clock:"Throughout drafting.",move:"Build a risk register; map company-specific risks; ensure balanced, specific disclosure.",tell:"Risks must be specific to your business — boilerplate invites 'substantially incomplete' returns.",ref:"LR 2.13; App 1A"},
+
+// ---------- SPONSOR DD / ICFR ----------
+{id:"s1",r:"SPON",fact:"The sponsor is running financial due diligence and asking for confirmations and data-room access.",
+ who:"CEO",frame:"Let's not mention the related-party issue to the sponsor yet — we'll handle it internally.",
+ clock:"From engagement through to listing — cooperation is mandatory.",move:"Provide the data room, accounts, forecasts; answer DD; disclose the issue early; keep the DD trail.",tell:"Never let the sponsor be surprised — withholding = withdrawal / SFC action.",ref:"Ch 3A; PN21; SFC CoC para 17"},
+{id:"s2",r:"SPON",fact:"The applicant needs listed-company-grade internal controls and financial reporting procedures in place.",
+ clock:"Pre-listing, at the IC-review stage.",move:"Commission an IC review; remediate gaps; build the reporting calendar, policies, team training.",tell:"Build the reporting machine before you list, not after.",ref:"PN21 para 15; GL63-13; LR 3A.11"},
+{id:"s3",r:"SPON",fact:"A compliance adviser must be appointed post-listing and consulted on specified matters.",
+ clock:"From listing to the date of the first full-year results.",move:"Engage the adviser; define consultation triggers; loop them in before notifiable/connected transactions and announcements.",tell:"Consult the compliance adviser before, not after, disclosures.",ref:"LR 3A.19–3A.23"},
+
+// ---------- OFFER / LOCK-UP ----------
+{id:"o1",r:"OFFER",fact:"Pre-IPO investors hold shares with special rights and entered at a deep discount fairly recently.",
+ clock:"When negotiating / settling pre-IPO rounds — mind the cut-offs.",move:"Review agreements; map timing; ensure special rights sunset at listing; disclose cost vs offer price.",tell:"Time rounds to the 28-clear-days / 180-days cut-offs; special rights fall away at listing.",ref:"GL43-12; GL44-12"},
+{id:"o2",r:"OFFER",fact:"Cornerstone investors will commit to subscribe at the offer price with a lock-up.",
+ who:"Banker",frame:"Count the cornerstones toward the public float — they're outside investors.",trap:"OFFER",
+ clock:"During pre-marketing / bookbuilding.",move:"Screen independence; confirm no side benefits; assess float impact; disclose the cornerstones.",tell:"Cornerstones DON'T count toward public float, take a 6-month lock-up, and get no special benefits.",ref:"GL51-13; LR 8.08"},
+{id:"o3",r:"OFFER",fact:"You're sizing the offer to satisfy the open-market / public-float requirement.",
+ who:"Founder",frame:"Let's park a block with a friendly holder to get the float number over the line.",trap:"OFFER",
+ clock:"When sizing the offer and modelling allocation.",move:"Size to meet float + minimum mcap honestly; model spread; check the top-3-holder cap.",tell:"Public float ≥25% (tiered), ≥HK$125m in public hands, top-3 public holders ≤50% — parking shares is manipulation.",ref:"LR 8.08(1); 8.09(2)"},
+{id:"o4",r:"OFFER",fact:"Immediately post-listing, the controlling shareholder's dealings need managing.",
+ clock:"From the listing date.",move:"Brief the controlling shareholder; set monitoring; coordinate with the registrar; disclose pledges.",tell:"Two-tier lock-up: 6 months no disposal, then a further 6 months not ceasing to be controlling.",ref:"LR 10.07; 10.08"},
+{id:"o5",r:"OFFER",fact:"The use-of-proceeds section currently says 'general working capital and general corporate purposes'.",
+ clock:"During drafting / pricing.",move:"Build a specific, quantified, strategy-linked allocation by purpose and timeline.",tell:"Generic 'working capital' catch-alls invite comments — be specific and quantified.",ref:"App 1A Pt A para 48; LR 2.13"},
+{id:"o6",r:"OFFER",fact:"A stabilising manager wants to support the price in the aftermarket.",
+ who:"Manager",frame:"We'll keep supporting the price as long as it needs it.",trap:"MM",
+ clock:"From the first day of dealings, for the stabilisation period only.",move:"Confirm the manager's role/limits; ensure disclosure; time-limit to ≤30 days; publish results.",tell:"Stabilisation outside the safe harbour (≤30 days, permitted actions) is market manipulation.",ref:"SF (Price Stabilizing) Rules; SFO Part XIV"},
+{id:"o7",r:"OFFER",fact:"During the offer period, marketing and analyst research risk going beyond the prospectus.",trap:"II",
+ clock:"From submission through the offer period.",move:"Set a publicity protocol; control analyst access + research blackout; approved Q&A only.",tell:"If it's not in the prospectus, don't say it publicly — gun-jumping delays or derails the deal.",ref:"LR 9.08; SFC pre-deal research guidance"},
+];
+
+// ---------- EXPANDED RULE + ENFORCEMENT BANK (2026-07) ----------
+// Local rules provide the coverage map. Official-case cards are tagged and link to the source notice.
+CARDS.push(
+// Inside information
+{id:"ii9",r:"II",fact:"A seven-week-old board decision to pursue a material disposal has not been announced; negotiations are advanced and the share price is moving.",case:"Dickson Concepts — SFC proceedings (allegations, not concluded findings)",url:"https://apps.sfc.hk/edistributionWeb/gateway/EN/news-and-announcements/news/doc?refNo=24PR168",clock:"ASAP once the information is sufficiently specific and price-sensitive; delay needs a valid safe harbour and confidentiality.",move:"Escalate; reconstruct the chronology; assess false market and insider dealing exposure; announce and preserve records.",tell:"A board decision can be inside information before signing. Treat this card as allegation-inspired, not a finding.",ref:"SFO ss.307A–307D; SFC 24PR168"},
+{id:"ii10",r:"II",fact:"A key government licence is likely to be suspended, threatening the business line that generates 28% of group EBITDA.",clock:"ASAP once the risk is reasonably certain and material; do not wait for the formal order.",move:"Escalate; validate likelihood and impact; confidentiality; prepare a balanced announcement.",tell:"Regulatory action can be inside information before the final document arrives.",ref:"LR 13.09; SFO Part XIVA"},
+{id:"ii11",r:"II",fact:"Management has reliable month-end data showing earnings 45% below the market's reasonable expectation, but the board meets next week.",clock:"ASAP — board scheduling does not suspend Part XIVA.",move:"Convene the disclosure committee now; validate range; issue a profit warning.",tell:"The clock starts with corporate knowledge, not the next scheduled board meeting.",ref:"SFO ss.307A–307B; LR 13.09"},
+{id:"ii12",r:"II",fact:"Confidential deal terms are posted in a restricted chat group and then repeated by a financial blogger.",clock:"Immediately reassess the safe harbour; confidentiality may already be lost.",move:"Run a leak check; contact HKEX; release a holding or full announcement as soon as practicable.",tell:"Once confidentiality fails, the delay safe harbour can fail with it.",ref:"SFO s.307D; LR 13.09–13.10"},
+{id:"ii13",r:"II",fact:"A bank grants a short standstill while refinancing talks continue; management assumes the safe harbour now restarts.",clock:"Continuous assessment — a standstill does not reset or pause the disclosure clock.",move:"Reassess price sensitivity, certainty and confidentiality; document any safe-harbour basis; prepare disclosure.",tell:"Temporary relief may change the facts, but it is not a regulatory clock-stop.",ref:"SFO Part XIVA"},
+{id:"ii14",r:"II",also:["MM"],fact:"A senior executive privately tells one analyst that the company's margins will materially beat guidance.",clock:"ASAP after the selective disclosure; the market must receive the information broadly.",move:"Stop further briefings; notify the disclosure committee; announce; investigate who traded.",tell:"Selective disclosure creates both inside-information and possible misconduct exposure.",ref:"SFO Parts XIVA, XIII and XIV"},
+
+// Chapter 14
+{id:"n5",r:"N14",fact:"A subsidiary proposes to guarantee a third party's bank debt; the guarantee exposure is material on the assets ratio.",clock:"Before commitment and on signing — classify using the maximum exposure.",move:"Calculate all applicable percentage ratios; obtain required approval and announce/circulate at the resulting class.",tell:"A guarantee is financial assistance and can be a Chapter 14 transaction even without cash leaving today.",ref:"LR 14.04, 14.07"},
+{id:"n6",r:"N14",fact:"A series of property purchases involves different sellers but the same development, negotiated together over eight months.",clock:"At the earliest related deal when common purpose or arrangement becomes apparent.",move:"Aggregate; consult HKEX early if classification is uncertain; comply at the aggregate level.",tell:"Different counterparties do not defeat aggregation when the transactions form one commercial arrangement.",ref:"LR 14.22–14.23"},
+{id:"n7",r:"N14",fact:"The target's profits are tiny, but the consideration and assets ratios make the acquisition very substantial.",clock:"When terms are fixed / agreement signed.",move:"Use every percentage ratio; classify by the highest result; prepare announcement, circular and approval process.",tell:"You cannot pick the ratio that best supports the deal — the highest applicable ratio governs.",ref:"LR 14.06–14.07"},
+{id:"n8",r:"N14",fact:"A disposal is settled partly in shares of the buyer, with an earn-out tied to future performance.",clock:"On signing, using the maximum total consideration reasonably payable.",move:"Value non-cash consideration and contingent amounts; run all ratios; disclose adjustment mechanics.",tell:"Deferred and contingent consideration belongs in the classification math.",ref:"LR 14.15"},
+{id:"n9",r:"N14",fact:"An acquisition would give the vendor control of the listed issuer and inject a business much larger than the issuer.",clock:"Before agreeing terms — reverse-takeover analysis is an early consultation issue.",move:"Stop ordinary deal execution; consult HKEX; test principle-based RTO and bright-line tests; plan new-listing-standard diligence.",tell:"Control plus a very large acquisition may be treated as a new listing, not merely a very substantial acquisition.",ref:"LR 14.06B–14.06E"},
+{id:"n10",r:"N14",fact:"The board approves four investments totalling RMB176 million without a reliable transaction register; one is discloseable.",case:"New Focus Auto Tech — HKEX disciplinary action",url:"https://www.hkex.com.hk/News/Regulatory-Announcements/2025/250617news?sc_lang=en",clock:"Classify before approval; announce the discloseable transaction when terms are fixed.",move:"Reconstruct every transaction; calculate ratios and aggregation; announce breaches; remediate approval and reporting controls.",tell:"A missing transaction register turns ordinary investments into repeated classification failures.",ref:"HKEX 17 Jun 2025; Ch 14"},
+{id:"n11",r:"N14",also:["GEN13"],fact:"Loans totalling RMB477 million to one borrower are both material transactions and advances to an entity.",case:"New Focus Auto Tech — HKEX disciplinary action",url:"https://www.hkex.com.hk/News/Regulatory-Announcements/2025/250617news?sc_lang=en",clock:"On each advance and whenever aggregation or the 8% advance threshold is crossed.",move:"Run Chapter 14 classification and LR 13.13 monitoring in parallel; announce and remediate controls.",tell:"The same loan book can trigger both a transaction route and the separate advances-to-entity route.",ref:"HKEX 17 Jun 2025; LR 13.13; Ch 14"},
+
+// Chapter 14A
+{id:"c6",r:"C14A",fact:"A director forms a new private company with a third party and asks the listed group to fund it later; no money has moved yet.",case:"New Focus Auto Tech — HKEX disciplinary action",url:"https://www.hkex.com.hk/News/Regulatory-Announcements/2025/250617news?sc_lang=en",clock:"At proposal stage — identify the connection before incorporation, agreement or funding.",move:"Report to the board and company secretary; screen connectedness; classify any funding, acquisition or joint venture before commitment.",tell:"The reporting duty starts when the arrangement is proposed, not when cash is finally injected.",ref:"HKEX 17 Jun 2025; LR 14A.22, 14A.25"},
+{id:"c7",r:"C14A",fact:"A connected framework agreement remains within its annual cap, but pricing has shifted materially away from the approved formula.",clock:"Before operating on the changed terms.",move:"Stop new orders; assess material change; revise terms/cap and re-comply with announcement and approval requirements.",tell:"Staying below the cap does not cure a material change in pricing or commercial terms.",ref:"LR 14A.54"},
+{id:"c8",r:"C14A",fact:"A counterparty was independent when a lease was signed but becomes controlled by a director during the lease term.",clock:"On the change in status; monitor and consult immediately.",move:"Re-screen the relationship; assess applicable transition/exemption; establish cap and approval route before further performance if required.",tell:"Connected status can arise after signing — static onboarding is not enough.",ref:"LR 14A.07, 14A.12–14A.13"},
+{id:"c9",r:"C14A",fact:"The listed group acquires an asset from its controller, and the asset was bought by the controller only six months earlier.",clock:"Before agreement and circular drafting.",move:"Obtain the controller's original acquisition cost; explain any premium; run Chapter 14 and independent approval processes.",tell:"Recent acquisition by the controller is a specific disclosure and valuation red flag.",ref:"LR 14A.28–14A.29"},
+{id:"c10",r:"C14A",fact:"A connected loan is interest-free and unsecured in favour of the listed issuer, with no issuer assets at risk.",clock:"Before signing — confirm every exemption condition, not just the favourable economics.",move:"Document that assistance is received on normal commercial terms or better and no group assets secure it; retain the exemption memo.",tell:"Some financial assistance is exempt, but the conditions need evidence.",ref:"LR 14A.87–14A.91"},
+{id:"c11",r:"C14A",fact:"A ratio is technically de minimis, but consideration is paid through side arrangements not included in the calculation.",clock:"Before relying on any exemption.",move:"Aggregate all benefits and side letters; recalculate; consult HKEX if the result looks anomalous.",tell:"The Exchange can look through structuring and anomalous ratios; exemptions are not a drafting game.",ref:"LR 14A.76, 14A.80"},
+{id:"c12",r:"C14A",also:["N14"],fact:"The issuer pays deposits and agency fees to its parent, then takes an unregistered pledge after repayment problems emerge.",case:"Ye Xing Group — HKEX disciplinary action",url:"https://www.hkex.com.hk/News/Regulatory-Announcements/2026/260312news?sc_lang=en",clock:"Before the connected arrangements; again on default, security change and impairment.",move:"Escalate conflicts; classify under both chapters; obtain independent process; register and verify security; disclose deterioration.",tell:"Papering security after default does not replace connected approval, classification or conflict management.",ref:"HKEX 12 Mar 2026; Ch 14 and 14A"},
+{id:"c13",r:"C14A",fact:"The annual auditor review finds continuing connected transactions were not conducted under the agreement's pricing policy.",clock:"On the exception — before the annual report certification is finalised.",move:"Notify the audit committee; stop or correct the practice; assess re-compliance and announcement; disclose the exception.",tell:"Annual INED and auditor reviews are control tests, not ceremonial sign-offs.",ref:"LR 14A.55–14A.56"},
+
+// Results and reporting
+{id:"f5",r:"FR",fact:"Annual results are published on time, but the annual report cannot be dispatched within four months of year-end.",clock:"Annual report deadline is four months after year-end; disclose any expected delay promptly.",move:"Escalate recovery plan; notify HKEX; explain the delay and expected dispatch date; assess suspension consequences.",tell:"Results publication and report dispatch are separate deadlines.",ref:"LR 13.46, 13.49"},
+{id:"f6",r:"FR",fact:"A dividend is declared in the results announcement, but the record date and book-closure timetable are not operationally ready.",clock:"At board approval and before publication.",move:"Align registrar, notice periods, ex-date and closure dates; include complete timetable in the announcement.",tell:"A dividend decision creates a market timetable, not just an accounting entry.",ref:"LR 13.45, 13.66"},
+{id:"f7",r:"FR",fact:"The audit committee learns that management withheld a material audit adjustment from the board pack.",also:["DUTY"],clock:"Immediately — before results approval and sooner if inside information is involved.",move:"Preserve the record; brief the chair and auditors; correct the pack; assess announcement and control failures.",tell:"Board approval is not informed approval when material audit facts are withheld.",ref:"LR 13.49; App C1; LR 3.08"},
+{id:"f8",r:"FR",fact:"The issuer changes its financial year-end, creating a reporting period longer than twelve months.",clock:"Before effecting the change and in the required announcement/reporting timetable.",move:"Consult HKEX; announce reasons and revised deadlines; plan any additional interim reporting.",tell:"Changing year-end is not a free extension of results obligations.",ref:"LR 13.51; financial reporting requirements"},
+
+// General disclosure / public float
+{id:"g4",r:"GEN13",fact:"A borrower repays enough that an earlier advance-to-entity announcement is no longer material.",clock:"Monitor continuously and update the market when the disclosed position materially changes or is repaid.",move:"Recalculate outstanding exposure; prepare the required update; close the monitoring flag only after evidence of receipt.",tell:"The 8% trigger creates an ongoing disclosure trail, not a one-off announcement.",ref:"LR 13.13–13.19"},
+{id:"g5",r:"GEN13",fact:"The controlling shareholder pledges shares to secure an issuer facility and enforcement may transfer control.",also:["II"],clock:"On the pledge and again when enforcement or control risk becomes material.",move:"Assess LR 13 disclosure; obtain pledge terms; monitor enforcement; escalate any inside-information/control-change issue.",tell:"A controller share pledge is not private financing when control of the issuer may move.",ref:"LR 13.17–13.19; SFO Part XIVA"},
+{id:"g6",r:"GEN13",fact:"After 1 January 2026, an issuer's public float falls below its applicable ongoing threshold but trading continues normally.",clock:"Immediately announce the shortfall and remedial plan; report public float regularly while non-compliant.",move:"Notify HKEX; add required disclosure/stock marker process; restrict actions as required; execute a restoration plan.",tell:"Ongoing public float is now actively monitored and disclosed; a quiet shortfall is not an option.",ref:"HKEX ongoing public float regime effective 1 Jan 2026"},
+{id:"g7",r:"GEN13",fact:"A large-cap issuer has 12% of its listed class in public hands worth HK$1.4 billion and asks whether 25% is still mandatory on an ongoing basis.",clock:"At every public-float assessment and required reporting date.",move:"Verify eligibility for the alternative ongoing threshold: at least 10% plus market value over HK$1 billion; document calculation.",tell:"From 1 Jan 2026, qualifying issuers may use the alternative ongoing threshold — but initial float rules remain separate.",ref:"HKEX public float changes effective 1 Jan 2026"},
+{id:"g8",r:"GEN13",fact:"An A+H issuer has only 6% of the total class held publicly, but that public holding is worth HK$1.2 billion.",clock:"At ongoing public-float assessment.",move:"Test the bespoke A+H threshold and confirm the listed-market public holding; report and retain evidence.",tell:"The current A+H ongoing test may be met by 5% of the total class or public value above HK$1 billion, subject to the rules.",ref:"HKEX public float changes effective 1 Jan 2026"},
+{id:"g9",r:"GEN13",fact:"An issuer has remained below required public float for many months and assumes suspension can continue indefinitely.",clock:"From the shortfall; the remedial/delisting clock is already running.",move:"Agree milestones with HKEX; publish updates; pursue placement or other restoration; track the applicable 18-month Main Board deadline.",tell:"Prolonged public-float failure can end in delisting, not permanent suspension.",ref:"HKEX public float regime effective 1 Jan 2026"},
+
+// Director dealings
+{id:"m4",r:"MC",fact:"A director enters into a derivative that gives economic exposure to the issuer's shares without buying the shares directly.",clock:"Before dealing — written clearance and inside-information screening still apply.",move:"Treat the derivative as a dealing; run Model Code clearance and Part XV analysis; record approval.",tell:"Economic exposure through derivatives is not outside the dealing code.",ref:"App C3; SFO Part XV"},
+{id:"m5",r:"MC",fact:"A director's spouse wants to sell shares during the annual-results blackout and says the director is not involved.",clock:"During the blackout and before the transaction.",move:"Advise the director to use best endeavours to prevent the dealing; document the warning; assess deemed-interest filing.",tell:"Connected persons' dealings can engage both Model Code expectations and Part XV deemed interests.",ref:"App C3; SFO Part XV"},
+{id:"m6",r:"MC",fact:"An urgent personal financial need arises during blackout and a director seeks an exceptional-dealing waiver.",clock:"Before any dealing; exceptional circumstances require prior written clearance.",move:"Require a written request with reasons; route to the designated director; disclose if the Model Code requires; retain the decision.",tell:"Hardship is not self-help — the exceptional route is formal and documented.",ref:"App C3"},
+
+// Part XV
+{id:"d4",r:"DI",fact:"A substantial shareholder's long position stays at 6%, but it acquires a reportable short position through derivatives.",clock:"Within the applicable three-business-day notification period.",move:"Calculate long and short positions separately; file the prescribed notice with complete derivative details.",tell:"No change in the long holding does not mean no Part XV event.",ref:"SFO Part XV"},
+{id:"d5",r:"DI",fact:"A director transfers shares into a trust where the director remains a beneficiary and assumes beneficial ownership disappeared.",clock:"Within the applicable notification period after the relevant event.",move:"Analyse deemed interests and trust positions; file if triggered; correct the internal register.",tell:"Legal title moving to a trust does not automatically remove a deemed interest.",ref:"SFO Part XV"},
+{id:"d6",r:"DI",fact:"A substantial shareholder moves from 6.9% to 6.1% and believes disclosure is unnecessary because it stayed above 5%.",clock:"Within three business days if a notifiable whole-percentage event occurred under the statutory rules.",move:"Compute the pre- and post-event percentage using the correct issued voting shares; file if the relevant level changed.",tell:"Part XV tracks relevant percentage levels after the 5% threshold, not only entry below or above 5%.",ref:"SFO Part XV"},
+
+// Market misconduct
+{id:"x4",r:"MM",fact:"A trader repeatedly places large buy orders away from the market, cancels them, and sells into the price response.",clock:"Immediately on detection.",move:"Stop the activity; preserve order data and communications; escalate to compliance and counsel; assess regulatory reporting.",tell:"Orders can manipulate a market even if they never execute.",ref:"SFO Parts XIII and XIV — false trading / price rigging"},
+{id:"x5",r:"MM",fact:"Two related accounts trade the same shares back and forth to create apparent volume before a placing.",clock:"Immediately on suspicion.",move:"Freeze the strategy; identify controllers and beneficial owners; preserve records; escalate for misconduct analysis.",tell:"Wash trades manufacture activity and can create a false or misleading appearance of trading.",ref:"SFO Parts XIII and XIV"},
+{id:"x6",r:"MM",fact:"An executive possessing confidential acquisition terms buys call options through a friend's account.",also:["DI"],clock:"Before any trade; investigate immediately once discovered.",move:"Preserve communications and brokerage records; stop further dealing; notify counsel; assess SFC reporting and Part XV filings.",tell:"Using another account does not cleanse insider dealing; beneficial and deemed interests may also be reportable.",ref:"SFO insider dealing; Part XV"},
+{id:"x7",r:"MM",fact:"A results announcement omits a known covenant breach while highlighting new banking support.",also:["II"],clock:"Before release; correct immediately if already published.",move:"Stop publication or issue a corrective announcement; verify the full liquidity picture; investigate approval controls.",tell:"A literally true positive statement can still mislead when a material adverse fact is omitted.",ref:"SFO ss.277, 298; LR 2.13"},
+{id:"x8",r:"MM",fact:"A person disseminates a fabricated takeover rumour and trades during the resulting price spike.",clock:"Immediate escalation upon detection.",move:"Preserve evidence; assess a clarification announcement and false market; notify counsel and regulators as appropriate.",tell:"False information plus trading is a classic disclosure-and-conduct collision.",ref:"SFO disclosure of false or misleading information inducing transactions"},
+
+// Equity / buyback
+{id:"e4",r:"EQ",fact:"A proposed issue under the general mandate uses a deep discount and would exhaust nearly all mandate headroom.",clock:"Before the placing agreement and announcement.",move:"Reconcile mandate capacity, discount limits and class rights; obtain specific shareholder approval if outside the mandate.",tell:"A valid mandate is quantitative — headroom and pricing must both work.",ref:"LR 13.36"},
+{id:"e5",r:"EQ",fact:"The company wants to resell treasury shares to an employee vehicle while the market has undisclosed inside information.",also:["II"],clock:"Before the transfer/resale and while the inside information remains unpublished.",move:"Pause; verify mandate and scheme authority; clear inside-information and connected-person issues; announce as required.",tell:"Treasury-share use is still a securities transaction; possession of inside information changes the route.",ref:"LR 13.36; SFO Part XIVA"},
+{id:"e6",r:"EQ",fact:"A rights issue would materially dilute non-participating shareholders and the underwriter is connected.",also:["C14A"],clock:"At structuring, before underwriting and announcement.",move:"Check rights-issue approval requirements, excess application/compensatory arrangements and connected underwriting route.",tell:"Equity raising can carry both shareholder-protection and connected-transaction obligations.",ref:"LR 7.19A, 13.36; Ch 14A"},
+{id:"e7",r:"EQ",fact:"The issuer repurchases shares and the controller's percentage rises across a takeover threshold.",clock:"Before each repurchase.",move:"Model post-buyback voting percentages; obtain Takeovers Code advice/waiver if needed; stay within mandate and blackout controls.",tell:"A buyback can change control without the controller buying a single share.",ref:"LR 10.06; Takeovers Code"},
+{id:"e8",r:"EQ",fact:"The board wants to grant options beyond the scheme mandate limit to a director.",also:["C14A"],clock:"Before grant.",move:"Check scheme mandate and individual limits; obtain required INED/shareholder approvals; announce the grant accurately.",tell:"Director option grants are not ordinary compensation processing.",ref:"Ch 17; Ch 14A where applicable"},
+
+// Governance
+{id:"cg5",r:"CG",fact:"A single-gender board vacancy arises after 1 July 2025 and the issuer will no longer satisfy mandatory board diversity.",clock:"Announce immediately and restore compliance within the rule's permitted period.",move:"Notify nomination committee and HKEX; announce cause and remediation timetable; start a documented search.",tell:"Board gender diversity is a Listing Rule requirement, not merely comply-or-explain.",ref:"LR 13.92; 2024 CG amendments effective 1 Jul 2025"},
+{id:"cg6",r:"CG",fact:"Resignation of an INED leaves the audit committee without the required accounting expertise.",clock:"Announce immediately; restore the required composition within the prescribed period.",move:"Map each committee deficiency; launch replacement process; disclose timetable and interim governance safeguards.",tell:"One resignation can trigger several mandatory composition breaches at once.",ref:"LR 3.10, 3.21, 3.23"},
+{id:"cg7",r:"CG",fact:"The issuer has no nomination committee and says the full board has always handled appointments informally.",clock:"Continuous compliance; remediate and disclose immediately if a mandatory requirement is unmet.",move:"Constitute the committee with required chair/membership; approve terms of reference; publish them.",tell:"Informal full-board practice does not replace a mandatory committee.",ref:"LR 3.27A–3.27B; CG Code"},
+{id:"cg8",r:"CG",fact:"The annual internal-control review excludes cyber, third-party and disclosure controls because finance only tested financial reporting.",clock:"Before board effectiveness confirmation and CG report approval.",move:"Expand scope; document material risks and remediation; give the board a balanced effectiveness assessment.",tell:"Risk management and internal control extend beyond ledger controls.",ref:"App C1 CG Code"},
+{id:"cg9",r:"CG",fact:"A first-time director has prior private-company board experience and asks to halve the mandatory training hours.",clock:"Within the applicable first 18 months after appointment.",move:"Apply the experience-based training rule only if the criteria are met; document programme, hours and completion.",tell:"Relevant prior listed-issuer experience affects the hours; convenience does not.",ref:"App C1 / LR 13.66 director training requirements"},
+{id:"cg10",r:"CG",fact:"The board cannot meet a mandatory committee-composition rule but plans to wait until the annual report to explain.",clock:"Immediate announcement when non-compliance occurs.",move:"Announce the deficiency, reason and remediation plan; notify HKEX; recruit and restore compliance.",tell:"Immediate announcement duties are not replaced by later CG-report explanation.",ref:"LR 3.23, 3.27, 3.27C; HKEX CG FAQ"},
+
+// Director duties and controls
+{id:"du1",r:"DUTY",fact:"Directors approve investments and loans without a board paper, transaction classification or conflict check.",case:"New Focus Auto Tech — HKEX disciplinary action",url:"https://www.hkex.com.hk/News/Regulatory-Announcements/2025/250617news?sc_lang=en",clock:"Before approval and continuously through implementation.",move:"Pause commitments; require complete papers and rule analysis; record challenge; remediate approval and reporting controls.",tell:"Directors must apply skill, care and diligence; undocumented approval is not informed oversight.",ref:"HKEX 17 Jun 2025; LR 3.08"},
+{id:"du2",r:"DUTY",fact:"Four directors leave regulatory correspondence entirely to the company secretary and do not ensure she receives Exchange emails.",case:"KWG Group — HKEX disciplinary action",url:"https://www.hkex.com.hk/News/Regulatory-Announcements/2025/251111news?sc_lang=en",clock:"From the first Exchange enquiry; responses and circular timetables require active oversight.",move:"Confirm email coverage and ownership; escalate unanswered enquiries; board-monitor the circular plan and adviser instructions.",tell:"Directors cannot outsource responsibility and then fail to supervise the delegate.",ref:"HKEX 11 Nov 2025; LR 3.08 and cooperation duties"},
+{id:"du3",r:"DUTY",fact:"A company secretary receives draft statements referring to RMB2.477 billion of unauthorised financial assistance but does not read them personally.",case:"Venus Medtech — HKEX disciplinary action",url:"https://www.hkex.com.hk/News/Regulatory-Announcements/2026/2605192news?sc_lang=en",clock:"On receipt of the material; before board/reporting processes proceed.",move:"Review the documents; escalate to chair/audit committee and counsel; investigate approvals and Chapters 13, 14 and 14A; preserve records.",tell:"The company-secretary appointment is personal; delegation needs active supervision and escalation.",ref:"HKEX 19 May 2026; LR 3.28 / 3.08 principles"},
+{id:"du4",r:"DUTY",fact:"An executive director handles transactions with the parent while also controlling the counterparty relationship and excludes INEDs from updates.",case:"Ye Xing Group — HKEX disciplinary action",url:"https://www.hkex.com.hk/News/Regulatory-Announcements/2026/260312news?sc_lang=en",clock:"At the first conflict and before every approval or variation.",move:"Declare conflict; recuse conflicted directors; route to independent governance; verify security, recoverability and disclosure.",tell:"Conflict management is an active process; private handling by the conflicted executive is the risk.",ref:"HKEX 12 Mar 2026; LR 3.08; Ch 14A"},
+{id:"du5",r:"DUTY",fact:"The audit committee accepts management's assurance that a connected debtor will repay despite months of worsening arrears and no independent evidence.",case:"New Century Healthcare — HKEX disciplinary action",url:"https://www.hkex.com.hk/News/Regulatory-Announcements/2025/250611news",clock:"At each deterioration signal and before approving impairment and disclosures.",move:"Challenge assumptions; obtain ageing, cash evidence and recovery plan; involve auditors; escalate impairment and disclosure.",tell:"Audit committee oversight requires sceptical challenge, not passive reliance on executives.",ref:"HKEX 11 Jun 2025; LR 3.08; App C1"},
+{id:"du6",r:"DUTY",fact:"A director signs a solvency or working-capital statement prepared by advisers without reading the supporting model.",clock:"Before signature.",move:"Review assumptions and downside cases; question preparers; obtain evidence; refuse signature until reasonably satisfied.",tell:"Adviser involvement does not replace the director's own informed judgment.",ref:"LR 3.08; directors' duties"},
+{id:"du7",r:"DUTY",fact:"A non-executive director misses all meetings on a troubled subsidiary but says operational matters belong to management.",clock:"Ongoing, with heightened attention once red flags emerge.",move:"Demand papers and briefings; attend and challenge; ensure minutes capture concerns; escalate unresolved control failures.",tell:"Non-executive status changes role, not the duty to exercise care and oversight.",ref:"LR 3.08"},
+{id:"du8",r:"DUTY",fact:"Management discovers repeated rule breaches but proposes fixing controls quietly without telling the board or Exchange.",clock:"Immediately after confirmation.",move:"Escalate to board/audit committee and counsel; assess disclosure, self-reporting and remediation; preserve the breach chronology.",tell:"Remediation does not erase the underlying breach or the duty to cooperate.",ref:"LR 2.12A; 3.08; disciplinary cooperation principles"},
+
+// Listing eligibility
+{id:"el6",r:"ELIG",fact:"The applicant meets a numerical listing test but its core business depends on opaque arrangements with no clear commercial rationale.",clock:"At mandate acceptance and throughout suitability assessment.",move:"Investigate business model, legality, cash flows and governance; consult HKEX; address suitability, not just ratios.",tell:"Meeting a numerical test does not guarantee suitability for listing.",ref:"LR 8.04; HKEX Guide for New Listing Applicants"},
+{id:"el7",r:"ELIG",fact:"The founder remains central, but nominal ownership moved among relatives during the latest audited year.",clock:"Before fixing the track-record period and filing timetable.",move:"Map legal and de facto control; obtain evidence; assess ownership/control continuity and any clock reset.",tell:"Substance over labels governs continuity.",ref:"LR 8.05; listing applicant guide"},
+{id:"el8",r:"ELIG",fact:"An overseas issuer's constitutional documents and home law do not give shareholders protections equivalent to HKEX requirements.",clock:"At jurisdictional analysis, before application proof.",move:"Gap-assess shareholder protections; amend constitution or provide enforceable arrangements; disclose material differences.",tell:"Overseas incorporation does not waive core shareholder-protection standards.",ref:"Ch 19C; HKEX Guide ch. 2.1"},
+{id:"el9",r:"ELIG",fact:"A company uses contractual arrangements to control a restricted PRC business but the contracts cover unrestricted businesses too.",clock:"During restructuring and before filing.",move:"Narrow the structure to the minimum necessary; obtain PRC legal opinions; disclose risks and unwind mechanisms; consult HKEX.",tell:"VIE structures are tolerated only where necessary and tightly justified.",ref:"HKEX Guide ch. 4.1; contractual-arrangement guidance"},
+{id:"el10",r:"ELIG",fact:"A WVR applicant's proposed beneficiary is an early investor with no continuing executive role.",clock:"At route selection and governance structuring.",move:"Test beneficiary eligibility and contribution; redesign governance or use ordinary voting structure; consult HKEX.",tell:"WVR is not a reward for capital alone; beneficiary status and ongoing role matter.",ref:"Ch 8A; HKEX Guide ch. 2.2"},
+{id:"el11",r:"ELIG",fact:"A specialist-technology applicant counts all engineering payroll as R&D to reach the required ratio.",clock:"Before route confirmation and accountant diligence.",move:"Apply a documented R&D definition; exclude maintenance/commercial deployment costs; reconcile to audited accounts.",tell:"Classification quality matters as much as the percentage.",ref:"Ch 18C; specialist technology guidance"},
+{id:"el12",r:"ELIG",fact:"A mineral company has rights over an asset but lacks a credible path to fund extraction and commercial production.",clock:"At eligibility and competent-person workstreams.",move:"Validate rights, resources, development plan and sufficient working capital; obtain expert reports; disclose funding risks.",tell:"Resource ownership without a viable development and funding plan is not listing readiness.",ref:"Ch 18; HKEX Guide ch. 2.6"},
+
+// IPO financial information
+{id:"fi6",r:"FIN",fact:"A customer rebate recorded after year-end changes track-record revenue and gross margin materially.",clock:"During accountants' report close and before proof finalisation.",move:"Correct the accounts; trace impact across MD&A, profit forecast and eligibility; update verification and controls.",tell:"A late accounting adjustment propagates through the whole listing case.",ref:"Ch 4; App D1A financial disclosures"},
+{id:"fi7",r:"FIN",fact:"The working-capital forecast assumes renewal of a facility that expires two months after listing, with no written bank commitment.",clock:"Before working-capital confirmation and listing document publication.",move:"Secure written committed funding or model credible alternatives; stress-test covenants; revise the statement if unsupported.",tell:"Availability must cover the forecast horizon; hoped-for refinancing is not evidence.",ref:"LR 8.21A; 9.11"},
+{id:"fi8",r:"FIN",fact:"Forecast revenue relies on unsigned customer memoranda and a new plant that has not completed acceptance testing.",clock:"Before any profit forecast or forward-looking marketing is approved.",move:"Probability-weight contracts and ramp-up; build downside cases; disclose principal assumptions; obtain accountants' and sponsor reports.",tell:"A forecast is only as strong as its executable order book and capacity evidence.",ref:"LR 11.17–11.19"},
+{id:"fi9",r:"FIN",fact:"Management wants to exclude recurring founder expenses as one-off adjustments in the adjusted-profit track record.",clock:"During financial-track-record and MD&A drafting.",move:"Challenge recurrence and business necessity; reconcile every non-GAAP measure; keep eligibility analysis on rule-compliant profit.",tell:"Labeling an expense 'founder-related' does not make it exceptional.",ref:"LR 4.04; HKEX listing applicant guide"},
+{id:"fi10",r:"FIN",fact:"A material subsequent event occurs after the accountants' report date but before prospectus registration.",also:["PROS"],clock:"Immediately and through the prospectus date.",move:"Assess adjustment or disclosure; update expert comfort, working capital and no-material-adverse-change analysis; re-verify affected sections.",tell:"The financial cut-off does not end the prospectus duty to remain accurate and complete.",ref:"Ch 4; C(WUMP)O; LR 2.13"},
+
+// Prospectus and liability
+{id:"p4",r:"PROS",fact:"The business section says the applicant has 'industry-leading technology' but the verification file contains only management opinion.",clock:"Before each proof is submitted or published.",move:"Obtain independent support or qualify/remove the claim; retain line-by-line verification evidence.",tell:"Superlatives are factual claims when used to sell securities.",ref:"LR 2.13; C(WUMP)O prospectus liability"},
+{id:"p5",r:"PROS",fact:"A material lawsuit is described as remote even though external counsel's advice says the outcome is uncertain and potentially severe.",clock:"Immediately during drafting and continuously until issue.",move:"Align disclosure with legal advice; quantify exposure where possible; update risk factors, indebtedness and working capital.",tell:"Management optimism cannot overwrite the evidence in the verification file.",ref:"C(WUMP)O; App D1A"},
+{id:"p6",r:"PROS",fact:"Different sections use inconsistent numbers for the same customer concentration and revenue period.",clock:"Before proof submission and again before bulk print.",move:"Create a single-source data table; reconcile every occurrence; investigate whether the inconsistency masks a substantive issue.",tell:"Contradictions are both a credibility problem and a verification red flag.",ref:"LR 2.13; CSRC OLR Art. 20"},
+{id:"p7",r:"PROS",fact:"Risk factors list generic cyber threats but omit a serious breach that occurred during the track record.",also:["II"],clock:"Immediately; update the prospectus and assess any separate disclosure obligation.",move:"Disclose event-specific facts, impact and remediation; update DD and data-protection analysis; avoid generic boilerplate.",tell:"A realised risk cannot be described only as hypothetical.",ref:"App D1A; LR 2.13; SFO Part XIVA if listed"},
+{id:"p8",r:"PROS",fact:"A pre-IPO investor has a side letter guaranteeing an exit return, but the cap table summary shows only ordinary shares.",also:["OFFER"],clock:"On discovery and before filing/marketing.",move:"Collect every side letter; analyse special rights and termination; update cap table, indebtedness, related-party and risk disclosure.",tell:"Undisclosed economics can make the prospectus materially incomplete even when legal share class is ordinary.",ref:"GL43-12; C(WUMP)O; LR 2.13"},
+{id:"p9",r:"PROS",fact:"A director signs the responsibility statement after relying solely on the sponsor's assurance that the prospectus is complete.",also:["DUTY"],clock:"Before signature and publication.",move:"Require director-specific briefings, verification access and resolved comments; document questions and basis for approval.",tell:"Prospectus responsibility is personal; the sponsor is not the director's substitute.",ref:"C(WUMP)O ss.40, 40A; LR 3.08"},
+{id:"p10",r:"PROS",fact:"A major supplier terminates its contract after the application proof but before PHIP publication.",clock:"Immediately — the application proof and Exchange responses must be updated.",move:"Notify sponsor and HKEX; update business, risk, financial and working-capital sections; re-evaluate suitability and timetable.",tell:"The listing document is a live disclosure document throughout vetting.",ref:"LR 9.08; 2.13; App D1A"},
+{id:"p11",r:"PROS",fact:"The issuer uses an expert valuation but selectively quotes the optimistic scenario and omits limiting assumptions.",clock:"Before inclusion in the listing document.",move:"Present the expert conclusion fairly; obtain consent; disclose material assumptions and sensitivity; verify consistency.",tell:"Expert status does not permit cherry-picking the report.",ref:"C(WUMP)O expert statements; Ch 5 where applicable"},
+
+// Sponsor DD
+{id:"s4",r:"SPON",fact:"Consecutive cash and card sales appear designed to create retail revenue, while key counterparties may not be independent.",case:"RaffAello sponsor case — SFC disciplinary action",url:"https://apps.sfc.hk/edistributionWeb/api/news/list-content?lang=EN&refNo=25PR155",clock:"At red-flag discovery, before relying on the sales record or submitting the application.",move:"Perform forensic customer/supplier DD; test cash flows and independence; expand samples; document sceptical conclusions.",tell:"Unusual transaction patterns require enhanced work, not acceptance of management explanations.",ref:"SFC 25PR155; PN21"},
+{id:"s5",r:"SPON",fact:"A proposed law could prohibit the applicant's core business, but counsel calls enactment 'uncertain' and DD stops there.",case:"Changjiang sponsor case — SFC disciplinary action",url:"https://apps.sfc.hk/edistributionWeb/api/news/list-content?lang=EN&refNo=23PR92",clock:"When the legislative threat is identified and through listing.",move:"Investigate probability, timing and business impact; obtain reasoned legal advice; disclose the contingency; reassess suitability.",tell:"Uncertainty increases the need for DD and disclosure; it does not erase the risk.",ref:"SFC 23PR92; PN21"},
+{id:"s6",r:"SPON",fact:"Supplier discounts are the main driver of forecast profit, but the sponsor does not verify whether they are sustainable.",case:"Changjiang sponsor case — SFC disciplinary action",url:"https://apps.sfc.hk/edistributionWeb/api/news/list-content?lang=EN&refNo=23PR92",clock:"During financial DD and before profit forecast/listing document sign-off.",move:"Confirm terms directly; test historical consistency and counterparty independence; sensitivity-test profit; disclose concentration.",tell:"When one commercial assumption makes the profit story, it is a core DD item.",ref:"SFC 23PR92; PN21"},
+{id:"s7",r:"SPON",fact:"A major customer arrangement is unusual and potentially material, but the application proof omits it and HKEX is not told.",case:"Ever-Long sponsor case — SFC disciplinary action",url:"https://apps.sfc.hk/edistributionWeb/gateway/EN/news-and-announcements/news/doc?refNo=24PR221",clock:"On discovery, before application submission and in every Exchange response.",move:"Investigate the arrangement; update the proof; disclose the known issue to HKEX; document conclusions and escalation.",tell:"The sponsor must surface material adverse facts, not wait for the Exchange to ask the right question.",ref:"SFC 24PR221; PN21"},
+{id:"s8",r:"SPON",fact:"Management supplies a polished spreadsheet as proof of top-customer sales, but no underlying contracts, invoices or bank receipts are tested.",clock:"During customer DD, before reliance.",move:"Trace samples end-to-end; independently confirm customers; inspect cash receipt and returns; reconcile to audited revenue.",tell:"Management-generated schedules are starting points, not independent evidence.",ref:"PN21; SFC sponsor conduct standards"},
+{id:"s9",r:"SPON",fact:"Interview notes are reconstructed months later from memory after regulators request the DD file.",clock:"Contemporaneously with every material DD step.",move:"Create dated notes recording participants, documents, questions, inconsistencies and conclusions; retain source evidence.",tell:"If the work is not coherently recorded, the sponsor may not be able to prove it was done.",ref:"PN21; SFC Code of Conduct para. 17"},
+{id:"s10",r:"SPON",fact:"A pre-IPO acquisition changes the applicant's business profile, but the sponsor treats it only as a financial-statement update.",clock:"At transaction proposal and before the next proof submission.",move:"Reassess track record, continuity, suitability, DD scope and prospectus narrative; consult HKEX.",tell:"A business-changing acquisition can reset the listing analysis, not merely the numbers.",ref:"Ch 3A; PN21; LR 8.04–8.05"},
+{id:"s11",r:"SPON",fact:"The sponsor identifies internal-control gaps but accepts a promise to fix them after listing.",clock:"Before listing recommendation and declaration.",move:"Require remediation and operating-effectiveness evidence; perform follow-up testing; disclose residual material weaknesses.",tell:"Listing readiness is demonstrated before listing, not promised afterward.",ref:"Ch 3A; PN21 para. 15"},
+
+// Offer and lock-up
+{id:"o8",r:"OFFER",fact:"On the first listing day, the company places nearly all IPO proceeds into a two-year auto-renewing investment inconsistent with disclosed uses.",case:"Shanghai Henlius — HKEX disciplinary action",url:"https://www.hkex.com.hk/News/Regulatory-Announcements/2025/250902news?sc_lang=en",clock:"Before committing the proceeds; consult the compliance adviser while required.",move:"Pause investment; compare with prospectus allocation; consult adviser/HKEX; obtain board approval and announce any material change.",tell:"IPO proceeds remain governed by the disclosed use-of-proceeds plan after the bell rings.",ref:"HKEX 2 Sep 2025; LR 3A.23; UOP disclosure"},
+{id:"o9",r:"OFFER",fact:"A cornerstone investor receives a guaranteed allocation plus a side promise of free consulting services.",clock:"Before cornerstone agreement and prospectus finalisation.",move:"Remove the side benefit or restructure; verify independence; disclose all arrangements; reassess cornerstone status.",tell:"Cornerstones subscribe at the offer price without direct or indirect preferential benefits.",ref:"HKEX cornerstone guidance"},
+{id:"o10",r:"OFFER",fact:"A pre-IPO investor's redemption right survives listing if the share price falls below the offer price.",clock:"During pre-IPO documentation and before application filing.",move:"Amend the right to terminate no later than listing; disclose historic rights and termination; update the cap table.",tell:"Share-price protection surviving listing undermines equal treatment and ordinary equity risk.",ref:"GL43-12"},
+{id:"o11",r:"OFFER",fact:"The controller proposes lending shares to the stabilising manager without documenting the return mechanics.",clock:"Before the offer and stabilisation begins.",move:"Document stock borrowing within the permitted framework; disclose; control quantity, term and return; align with the stabilising manager.",tell:"Stock borrowing for stabilisation is a controlled exception, not an informal favour.",ref:"Securities and Futures (Price Stabilizing) Rules"},
+{id:"o12",r:"OFFER",fact:"A friendly distributor is allocated shares and counted as public even though the founder financed the subscription.",clock:"During allocation and public-float confirmation.",move:"Investigate funding and beneficial ownership; remove non-public holders from float; reallocate or resize; escalate potential false disclosure.",tell:"Public-float analysis follows real beneficial independence, not the name on the application form.",ref:"LR 8.08; allocation guidance"},
+{id:"o13",r:"OFFER",fact:"The offer price is cut materially, changing expected net proceeds and the percentages allocated to stated uses.",clock:"At pricing and before final prospectus/allotment results.",move:"Recalculate net proceeds and allocation; update disclosure and implementation budget; preserve board approval.",tell:"Use-of-proceeds percentages and amounts must reconcile to the actual offer economics.",ref:"App D1A use of proceeds; LR 2.13"},
+
+// CSRC overseas-listing filing
+{id:"cr1",r:"CSRC",fact:"A PRC-based group submits its first Hong Kong listing application and plans to wait for HKEX comments before filing with CSRC.",clock:"File with CSRC within 3 working days after submitting the overseas listing application.",move:"Launch the CSRC filing immediately; reconcile issuer, ownership, business and proceeds information across both submissions.",tell:"The first application submission starts the three-working-day clock — not approval, hearing or listing.",ref:"境内企业境外发行证券和上市管理试行办法 Art. 16"},
+{id:"cr2",r:"CSRC",fact:"A listed issuer completes a follow-on issuance in the same overseas market.",clock:"File with CSRC within 3 working days after completion of the issuance.",move:"Confirm completion date; assemble issuance results and updated ownership; submit and retain proof of filing.",tell:"For a same-market post-listing issuance, completion — not launch — starts the filing clock.",ref:"CSRC OLR Art. 16"},
+{id:"cr3",r:"CSRC",fact:"A transaction places a domestic operating business into an overseas-listed vehicle without a conventional overseas application filing.",clock:"Within 3 working days from the listed company's first announcement of the specific transaction arrangements.",move:"Test indirect-listing substance; identify the responsible domestic entity; file transaction and ownership details; align public disclosure.",tell:"A transaction-based listing cannot avoid filing merely because there is no standard application form.",ref:"CSRC OLR Arts. 15 and 17"},
+{id:"cr4",r:"CSRC",fact:"Domestic operations exceed 50% of one key financial indicator and the main operating activities and management are in China, but the offshore parent is the issuer.",clock:"At route analysis and before overseas submission.",move:"Apply substance-over-form indirect-listing test; document both financial and operational limbs; prepare CSRC filing.",tell:"Offshore incorporation does not avoid filing when domestic substance meets the Art. 15 test.",ref:"CSRC OLR Art. 15"},
+{id:"cr5",r:"CSRC",fact:"CSRC tells the issuer within five working days that filing materials are incomplete.",clock:"Supplement within 30 working days; supplement and inter-agency opinion periods do not count toward the 20-working-day processing period.",move:"Open a deficiency tracker; assign owners; reconcile every supplement across HKEX proof and legal opinions; submit on time.",tell:"The headline 20-working-day process is not a guaranteed elapsed-time clock when materials need supplementing.",ref:"CSRC OLR Art. 19"},
+{id:"cr6",r:"CSRC",fact:"The CSRC filing says the controller owns 62%, while the HKEX proof and group chart show 58% plus a disputed voting arrangement.",clock:"Correct before filing or immediately upon discovery.",move:"Stop inconsistent submissions; reconcile beneficial ownership and control; update legal analysis and every affected document; report material changes.",tell:"Substantive inconsistencies and unclear logic are express filing-quality red flags.",ref:"CSRC OLR Art. 20; filing guidance"},
+{id:"cr7",r:"CSRC",fact:"After overseas listing, the issuer changes control and announces the transaction publicly.",clock:"Report the specific circumstances to CSRC within 3 working days after the event occurs and is announced.",move:"Trigger the post-listing CSRC update; submit control and transaction details; align HKEX, corporate and CSRC records.",tell:"Listing is not the end of CSRC obligations; specified material events have a three-working-day report.",ref:"CSRC OLR Art. 22"},
+{id:"cr8",r:"CSRC",fact:"After overseas listing, the issuer is formally investigated by an overseas securities regulator.",clock:"Report to CSRC within 3 working days after the measure occurs and is announced.",move:"Coordinate legal and disclosure teams; report authority, scope and status; preserve consistency with market announcements.",tell:"Overseas regulatory investigation is one of the specified post-listing reporting events.",ref:"CSRC OLR Art. 22"},
+{id:"cr9",r:"CSRC",fact:"The listed group changes its main business so materially that it may no longer fall within the overseas-listing filing scope.",clock:"Submit a special report within 3 working days of the change.",move:"Obtain a PRC law-firm legal opinion; explain the business change and filing-scope conclusion; update CSRC.",tell:"A material post-listing business change has a special report plus PRC legal opinion requirement.",ref:"CSRC OLR Art. 22"},
+{id:"cr10",r:"CSRC",fact:"Before listing, a prohibited circumstance under the filing measures emerges, but the issuer wants to close first and remediate later.",clock:"Immediately before the overseas offering/listing proceeds.",move:"Suspend or terminate the process; report promptly to CSRC and relevant authorities; investigate and remediate.",tell:"Some pre-listing defects are stop signs, not disclosure items to cure after closing.",ref:"CSRC OLR Art. 25"}
+);
+
+//////////////////// STATE ////////////////////
+const DAY=864e5;
+const INTERVALS=[0,0.4*DAY,1*DAY,3*DAY,7*DAY,16*DAY];
+const KEY="hkex-reflex-sim:v1";
+const RAPID_MS=7000;
+
+let mem=null;
+const store={
+  async get(){
+    try{ if(window.storage){const r=await window.storage.get(KEY,false);return r?JSON.parse(r.value):null;} }catch(e){}
+    try{ const raw=window.localStorage.getItem(KEY);return raw?JSON.parse(raw):mem; }catch(e){ return mem; }
+  },
+  async set(v){
+    mem=v;
+    try{ if(window.storage){await window.storage.set(KEY,JSON.stringify(v),false);return;} }catch(e){}
+    try{ window.localStorage.setItem(KEY,JSON.stringify(v)); }catch(e){}
+  }
+};
+
+let P, mode="due", focusRegime=null;
+let session={hit:0,miss:0}, rapid={ans:0,ok:0,ms:0,streak:0,best:0};
+let queue=[], cur=null, picked=null, revealed=false, saveT=null;
+let history=[],historyIndex=-1;
+let timer=null, tStart=0, tRemain=RAPID_MS, locked=false;
+
+function scheduleSave(){clearTimeout(saveT);saveT=setTimeout(()=>store.set(P),250);}
+const $=s=>document.querySelector(s);
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;}
+function seed(){P={cards:{},streak:0,best:{},updated:Date.now()};for(const c of CARDS)P.cards[c.id]={box:0,due:0,seen:0,route:0};}
+
+async function init(){
+  const s=await store.get();
+  if(s&&s.cards){P=s;for(const c of CARDS)if(!P.cards[c.id])P.cards[c.id]={box:0,due:0,seen:0,route:0};}
+  else seed();
+  buildModes();buildQueue();renderMap();renderStats();nextCard();
+}
+
+function isRapid(){return mode==="rapid";}
+function isAdv(){return mode==="adv";}
+
+function pool(){
+  const now=Date.now();
+  return CARDS.filter(c=>{
+    if(mode.startsWith("regime"))return c.r===focusRegime;
+    if(mode==="adv")return !!c.frame;
+    if(mode==="all"||mode==="rapid")return true;
+    return P.cards[c.id].due<=now; // due
+  });
+}
+function buildQueue(){queue=shuffle(pool().map(c=>c.id));}
+function resetHistory(){history=[];historyIndex=-1;}
+
+function showCard(card){
+  picked=null;revealed=false;locked=false;stopTimer();cur=card;
+  $("#c-reveal").className="reveal";$("#c-flash").className="flash";
+  renderCard();renderNav();
+  // bring the fresh question back into view — grading happens far down the page
+  window.scrollTo({top:0,behavior:"smooth"});
+  if(isRapid())startTimer();
+}
+
+function nextCard(){
+  if(!isRapid()&&historyIndex<history.length-1){
+    historyIndex++;
+    showCard(CARDS.find(c=>c.id===history[historyIndex]));
+    return;
+  }
+  if(queue.length===0)buildQueue();
+  if(queue.length===0){renderEmpty();return;}
+  // Consume exactly one queued id. Calling shift() inside find() drains one id
+  // per candidate and can leave card undefined, which breaks Next navigation.
+  const nextId=queue.shift();
+  const card=CARDS.find(c=>c.id===nextId);
+  if(!card){buildQueue();return nextCard();}
+  if(!isRapid()){
+    history=history.slice(0,historyIndex+1);
+    history.push(card.id);historyIndex=history.length-1;
+  }
+  showCard(card);
+}
+
+function previousCard(){
+  if(isRapid()||historyIndex<=0)return;
+  historyIndex--;
+  showCard(CARDS.find(c=>c.id===history[historyIndex]));
+}
+
+function renderNav(){
+  const nav=$("#nav"),rapidMode=isRapid();
+  nav.classList.toggle("hidden",rapidMode);
+  $("#prev").disabled=rapidMode||historyIndex<=0;
+  $("#next").disabled=rapidMode;
+  $("#navpos").textContent=historyIndex>=0?`Question ${historyIndex+1}`:"No question";
+}
+
+//////////////////// TIMER (rapid) ////////////////////
+function startTimer(){
+  tRemain=RAPID_MS;tStart=performance.now();
+  $("#timerbar").style.display="block";
+  const fill=$("#timerfill");fill.style.width="100%";fill.style.background="var(--warn)";
+  timer=requestAnimationFrame(tick);
+}
+function tick(t){
+  const el=performance.now()-tStart;const left=Math.max(0,RAPID_MS-el);
+  const pct=left/RAPID_MS*100;const fill=$("#timerfill");
+  fill.style.width=pct+"%";
+  fill.style.background = pct<30? "var(--miss)": pct<55? "var(--warn)":"var(--hit)";
+  if(left<=0){timeout();return;}
+  timer=requestAnimationFrame(tick);
+}
+function stopTimer(){if(timer){cancelAnimationFrame(timer);timer=null;}$("#timerbar").style.display="none";}
+function timeout(){
+  if(locked)return;locked=true;stopTimer();
+  rapidResolve(null,RAPID_MS);
+}
+
+//////////////////// RENDER ////////////////////
+function renderCard(){
+  const R=REGIMES[cur.r],box=P.cards[cur.id].box;
+  $("#c-mode").textContent = isRapid()?"Rapid · timed":isAdv()?"Adversarial":mode.startsWith("regime")?R.label+" · focus":mode==="all"?"Study · all":"Study · interleaved";
+  let pips="";for(let i=1;i<=5;i++)pips+=`<span class="pip ${i<=box?'on':''}"></span>`;
+  $("#c-box").innerHTML=`box <b style="color:var(--dim)">${box}</b> ${pips}`;
+  const adv=!!cur.frame,caseCard=!!cur.case;
+  $("#c-fact").innerHTML=`
+    <div class="cue">Fact pattern ${adv?'<span class="advbadge">Adversarial</span>':''}${caseCard?'<span class="casebadge">Official case</span>':''}</div>
+    <div class="pattern">${cur.fact}</div>
+    ${adv?`<div class="frame"><span class="who">${cur.who||'They say'}</span>“${cur.frame}”</div>`:''}
+    <div class="subq">${isRapid()?'Route it — fast. Which regime governs?':'Route it: which regime governs — and what\'s the clock &amp; first move?'}</div>`;
+  renderPicker();
+}
+function renderPicker(){
+  const groups={cont:[],ipo:[]};for(const k in REGIMES)groups[REGIMES[k].grp].push(k);
+  const gl={cont:"Continuing obligations",ipo:"IPO / listing"};
+  let html="";
+  for(const g of ["cont","ipo"]){
+    html+=`<div class="pgroup"><div class="glab">${gl[g]}</div><div class="chips">`;
+    for(const k of groups[g]){const R=REGIMES[k];
+      html+=`<button class="chip" data-k="${k}" style="--r-hue:${R.hue}" data-act="pick"><span class="dot"></span>${R.label} <span class="k">${R.short}</span></button>`;}
+    html+=`</div></div>`;
+  }
+  $("#c-picker").innerHTML=html;
+}
+
+function pick(k){
+  if(locked||revealed||picked)return;
+  if(isRapid()){
+    locked=true;const el=performance.now()-tStart;stopTimer();rapidResolve(k,el);return;
+  }
+  picked=k;const correct=k===cur.r;
+  document.querySelectorAll(".chip").forEach(ch=>{
+    const ck=ch.dataset.k;ch.setAttribute("disabled","");
+    if(ck===cur.r)ch.classList.add("correct");
+    else if(ck===k)ch.classList.add("wrong");
+    if(cur.also&&cur.also.includes(ck)&&ck!==k)ch.classList.add("also");
+    if(ck!==cur.r&&ck!==k&&!(cur.also&&cur.also.includes(ck)))ch.classList.add("dim");
+  });
+  revealStudy(correct);
+}
+
+function revealStudy(routedRight){
+  revealed=true;
+  const c=cur,R=REGIMES[c.r];
+  const alsoTxt=c.also?c.also.map(k=>REGIMES[k].short).join(" + "):null;
+  const html=`
+   <div class="verdict" style="--r-hue:${R.hue}">
+     <div class="rname"><span class="tag">${R.short}</span> ${R.label}
+       <span class="verdict-note" style="color:${routedRight?'var(--hit)':'var(--miss)'}">${routedRight?'▲ routed correctly':'▼ misrouted'}</span></div>
+     <div class="rows">
+       <div class="row"><div class="k">Clock</div><div class="v">${c.clock}</div></div>
+       <div class="row"><div class="k">T+0 move</div><div class="v">${c.move}</div></div>
+       <div class="row tell"><div class="k">The tell</div><div class="v">${c.tell}</div></div>
+       ${alsoTxt?`<div class="row also"><div class="k">Also fires</div><div class="v">${alsoTxt} — this is a multi-fire pattern; you satisfy both.</div></div>`:''}
+       ${c.trap?`<div class="row trap"><div class="k">Not…</div><div class="v">${REGIMES[c.trap]?REGIMES[c.trap].short+' — ':''}${c.trapNote||'the tempting misroute above.'}</div></div>`:''}
+       ${c.case?`<div class="row"><div class="k">Case</div><div class="v">${c.url?`<a href="${c.url}" target="_blank" rel="noopener noreferrer">${c.case}</a>`:c.case}</div></div>`:''}
+       <div class="row"><div class="k">Ref</div><div class="v"><span class="ref">${c.ref}</span></div></div>
+     </div>
+     <div class="grade">
+       <span class="lab">Recall on clock + move:</span>
+       <button class="btn solid" data-act="grade" data-v="1">Solid<kbd>S</kbd></button>
+       <button class="btn shaky" data-act="grade" data-v="0">Shaky<kbd>K</kbd></button>
+     </div>
+   </div>`;
+  const rv=$("#c-reveal");rv.innerHTML=html;rv.classList.add("show");rv._routed=routedRight;
+  // the Solid/Shaky (advance) buttons sit below the answer grid — scroll them into view
+  rv.scrollIntoView({behavior:"smooth",block:"end"});
+}
+
+function grade(solid){
+  const s=P.cards[cur.id],routed=$("#c-reveal")._routed;
+  s.seen++;if(routed)s.route++;
+  if(routed&&solid){s.box=Math.min(5,s.box+1);session.hit++;P.streak++;}
+  else{s.box=1;session.miss++;P.streak=0;}
+  s.due=Date.now()+INTERVALS[s.box];P.updated=Date.now();
+  scheduleSave();renderStats();renderMap();nextCard();
+}
+
+//////////////////// RAPID resolve ////////////////////
+function rapidResolve(k,ms){
+  const c=cur,R=REGIMES[c.r],correct=k===c.r;
+  const s=P.cards[c.id];s.seen++;if(correct)s.route++;
+  if(correct){s.box=Math.min(5,s.box+1);rapid.ok++;rapid.streak++;rapid.best=Math.max(rapid.best,rapid.streak);}
+  else{s.box=1;rapid.streak=0;}
+  s.due=Date.now()+INTERVALS[s.box];
+  rapid.ans++;rapid.ms+=ms;P.updated=Date.now();scheduleSave();
+  document.querySelectorAll(".chip").forEach(ch=>{ch.setAttribute("disabled","");
+    if(ch.dataset.k===c.r)ch.classList.add("correct");
+    else if(ch.dataset.k===k)ch.classList.add("wrong");});
+  const secs=(ms/1000).toFixed(1);
+  const res=correct?`<span class="res ok">HIT · ${secs}s</span>`:(k?`<span class="res no">MISS · ${secs}s</span>`:`<span class="res no">TIMED OUT</span>`);
+  $("#c-flash").innerHTML=`
+    <div class="flashcard" style="--r-hue:${R.hue}">
+      <div class="verdict-line"><span class="tag" style="background:${R.hue};color:#0c1116;padding:1px 7px;border-radius:5px;font-size:10.5px">${R.short}</span> ${R.label} ${res}</div>
+      <div class="oneline">${c.clock}</div>
+      <div class="tellline">${c.tell}</div>
+    </div>`;
+  $("#c-flash").classList.add("show");
+  renderStats();renderMap();
+  setTimeout(()=>{if(mode==="rapid")nextCard();},1250);
+}
+
+//////////////////// EMPTY ////////////////////
+function renderEmpty(){
+  stopTimer();$("#c-fact").innerHTML="";$("#c-picker").innerHTML="";$("#c-box").innerHTML="";
+  const now=Date.now();const nx=Math.min(...CARDS.map(c=>P.cards[c.id].due).filter(d=>d>now));
+  let when="soon";if(isFinite(nx)){const h=(nx-now)/36e5;when=h<1?`in ${Math.max(1,Math.round(h*60))} min`:h<24?`in ${Math.round(h)}h`:`in ${Math.round(h/24)}d`;}
+  $("#c-mode").textContent="Clear";
+  $("#c-reveal").className="reveal show";
+  $("#c-reveal").innerHTML=`<div class="empty"><div class="big">Nothing due. Routing is warm.</div>
+    <div class="mono">Next card matures ${when}. Switch to Rapid, Adversarial, or a single regime to keep drilling.</div></div>`;
+  renderNav();$("#next").disabled=true;
+}
+
+//////////////////// STATS + MODES + MAP ////////////////////
+function renderStats(){
+  const now=Date.now();const due=CARDS.filter(c=>P.cards[c.id].due<=now).length;
+  const seen=CARDS.filter(c=>P.cards[c.id].seen>0).length;
+  const mastered=CARDS.filter(c=>P.cards[c.id].box>=5).length;
+  let html;
+  if(isRapid()){
+    const acc=rapid.ans?Math.round(rapid.ok/rapid.ans*100):0;
+    const avg=rapid.ans?(rapid.ms/rapid.ans/1000).toFixed(1):"0.0";
+    html=`<div class="stat"><div class="n">${rapid.ans}</div><div class="l">Fired</div></div>
+      <div class="stat g"><div class="n">${acc}%</div><div class="l">Accuracy</div></div>
+      <div class="stat"><div class="n">${avg}s</div><div class="l">Avg</div></div>
+      <div class="stat"><div class="n">${rapid.streak}</div><div class="l">Streak</div></div>`;
+  }else{
+    html=`<div class="stat"><div class="n">${due}</div><div class="l">Due</div></div>
+      <div class="stat g"><div class="n">${session.hit}</div><div class="l">Hit</div></div>
+      <div class="stat b"><div class="n">${session.miss}</div><div class="l">Missed</div></div>
+      <div class="stat"><div class="n">${P.streak}</div><div class="l">Streak</div></div>`;
+  }
+  $("#statbar").innerHTML=html;
+  $("#f-meta").textContent=`${CARDS.length} cards · ${CARDS.filter(c=>c.frame).length} adversarial · ${CARDS.filter(c=>c.case).length} official-case · ${seen} seen · ${mastered} mastered · training only; verify the current rulebook`;
+  $("#khint").innerHTML = isRapid()
+    ? `Keys: <b>1–9 / A–H</b> route · answer fast — cards auto-advance. ${RAPID_MS/1000}s per card.`
+    : `Keys: <b>1–9 / A–H</b> route · <b>S</b> solid · <b>K</b> shaky · <b>←/→</b> previous/next`;
+}
+
+function buildModes(){
+  const m=[
+    {id:"due",name:"Study · due",sub:"spaced, interleaved"},
+    {id:"rapid",name:"Rapid-fire",sub:"timed · automaticity"},
+    {id:"adv",name:"Adversarial only",sub:"see through the frame"},
+    {id:"all",name:"Study · all",sub:"full sweep"},
+  ];
+  $("#modes").innerHTML=m.map(x=>`<div class="mode ${mode===x.id?'active':''}" data-mode="${x.id}" data-act="mode"><span>${x.name}</span><span class="c">${x.sub}</span></div>`).join("");
+}
+function setMode(id){
+  mode=id;focusRegime=null;
+  document.querySelectorAll(".mode").forEach(e=>e.classList.toggle("active",e.dataset.mode===id));
+  session={hit:0,miss:0};rapid={ans:0,ok:0,ms:0,streak:0,best:0};
+  resetHistory();buildQueue();renderStats();nextCard();
+}
+function focus(rk){
+  mode="regime:"+rk;focusRegime=rk;
+  document.querySelectorAll(".mode").forEach(e=>e.classList.remove("active"));
+  session={hit:0,miss:0};resetHistory();buildQueue();renderStats();nextCard();
+}
+
+function renderMap(){
+  const rows=Object.keys(REGIMES).map(k=>{
+    const cs=CARDS.filter(c=>c.r===k);let seen=0,route=0;
+    cs.forEach(c=>{const s=P.cards[c.id];seen+=s.seen;route+=s.route;});
+    return{k,acc:seen?route/seen:null,seen,n:cs.length};
+  });
+  rows.sort((a,b)=>{if(a.seen===0&&b.seen===0)return 0;if(a.seen===0)return 1;if(b.seen===0)return -1;return a.acc-b.acc;});
+  let weakest=null,html="";
+  for(const r of rows){const R=REGIMES[r.k];
+    const pct=r.acc==null?"—":Math.round(r.acc*100)+"%";const w=r.acc==null?0:Math.round(r.acc*100);
+    const col=r.acc==null?"var(--line)":r.acc>=.8?"var(--hit)":r.acc>=.5?"var(--warn)":"var(--miss)";
+    if(r.acc!=null&&r.seen>=2&&r.acc<.8&&!weakest)weakest=R.label;
+    html+=`<div class="mrow ${r.seen===0?'untouched':''}" data-act="focus" data-k="${r.k}" title="Drill ${R.label}">
+      <div class="name"><span class="dot" style="background:${R.hue}"></span><span class="t">${R.label}</span></div>
+      <div style="display:flex;align-items:center;gap:8px"><div class="bar"><i style="width:${w}%;background:${col}"></i></div><div class="pct">${pct}</div></div></div>`;
+  }
+  $("#map").innerHTML=html;
+  $("#mapnote").innerHTML=weakest?`Weakest routing: <b>${weakest}</b>. Tap to drill it alone, then return to interleaved.`:`Tap any regime to isolate it. Scores are pure routing accuracy — the reflex layer.`;
+}
+
+//////////////////// KEYBOARD ////////////////////
+document.addEventListener("keydown",e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  if(!isRapid()&&e.key==="ArrowLeft"){e.preventDefault();previousCard();return;}
+  if(!isRapid()&&e.key==="ArrowRight"){e.preventDefault();nextCard();return;}
+  const chips=[...document.querySelectorAll(".chip:not([disabled])")];
+  if(!revealed&&!picked&&!locked){
+    const order="123456789abcdefgh";const idx=order.indexOf(e.key.toLowerCase());
+    if(idx>-1&&chips[idx]){e.preventDefault();pick(chips[idx].dataset.k);return;}
+  }
+  if(revealed){
+    const kk=e.key.toLowerCase();
+    if(kk==="s"){e.preventDefault();grade(true);}
+    else if(kk==="k"){e.preventDefault();grade(false);}
+  }
+});
+
+// event delegation — robust against sandbox CSP that blocks inline onclick
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-act]");if(!t)return;
+  const a=t.dataset.act;
+  if(a==="pick")pick(t.dataset.k);
+  else if(a==="grade")grade(t.dataset.v==="1");
+  else if(a==="prev")previousCard();
+  else if(a==="next")nextCard();
+  else if(a==="mode")setMode(t.dataset.mode);
+  else if(a==="focus")focus(t.dataset.k);
+});
+
+$("#reset").addEventListener("click",async()=>{
+  if(!confirm("Reset all progress, boxes and scores? This can't be undone."))return;
+  seed();session={hit:0,miss:0};rapid={ans:0,ok:0,ms:0,streak:0,best:0};await store.set(P);
+  buildQueue();renderStats();renderMap();nextCard();
+});
+
+init().catch(err=>{
+  const el=document.getElementById("c-fact");
+  if(el)el.innerHTML='<div style="padding:20px;color:var(--miss)">Startup error: '+(err&&err.message||err)+'</div>';
+});
+</script>
